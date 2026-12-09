@@ -8,6 +8,7 @@ export const CAPACITY_PER_AISLE = 20;
 export const MAX_STAFF = 3;
 export const MAX_AISLES = 3;
 export const DEFAULT_AISLE_NAMES = ["Household", "Seasonal"] as const;
+export const AUTO_RESTOCK_TARGET = 5;
 export const MAX_CUSTOMERS = 10;
 export const BASE_ARRIVAL_RATE = 0.8; // customers per tick at neutral conditions
 export const STAFF_SERVE_CHANCE = 0.5;
