@@ -1,5 +1,6 @@
 import Link from "next/link";
 import NewGameForm from "@/components/lobby/NewGameForm";
+import InstallAppButton from "@/components/pwa/InstallAppButton";
 import { ROLE_META } from "@/lib/game/catalog";
 import { peso, timeAgo } from "@/lib/game/format";
 import { SCENARIOS, SCENARIO_BY_KEY, isScenarioKey } from "@/lib/game/scenarios";
@@ -44,6 +45,7 @@ export default async function HomePage() {
               <a href="#start" className="btn btn-gold px-5 py-3 text-sm">
                 ▶ Open your store
               </a>
+              <InstallAppButton />
               <a href="#roles" className="btn btn-ghost px-5 py-3 text-sm">
                 How roles work
               </a>
