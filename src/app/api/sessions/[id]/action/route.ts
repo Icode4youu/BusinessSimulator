@@ -12,6 +12,7 @@ const ACTION_TYPES = new Set<ActionRequest["type"]>([
   "hire_staff",
   "dismiss_staff",
   "expand_aisles",
+  "toggle_auto_restock",
   "end_day",
   "start_day",
 ]);
@@ -32,6 +33,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       prices: body.prices,
       strategy: body.strategy,
       aisleName: typeof body.aisleName === "string" ? body.aisleName : undefined,
+      autoRestock: typeof body.autoRestock === "boolean" ? body.autoRestock : undefined,
     });
     return Response.json(result);
   } catch (err) {

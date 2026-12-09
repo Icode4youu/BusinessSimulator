@@ -107,6 +107,7 @@ export interface SessionState {
   prices: StockMap;
   customers: Customer[];
   aisleNames?: string[];
+  autoRestock?: boolean;
   ticksProcessed: number;
   nextCustomerId: number;
   receiptCounter: number;
@@ -255,6 +256,7 @@ export type ActionType =
   | "hire_staff"
   | "dismiss_staff"
   | "expand_aisles"
+  | "toggle_auto_restock"
   | "end_day"
   | "start_day";
 
@@ -266,6 +268,7 @@ export interface ActionRequest {
   prices?: Partial<StockMap>;
   strategy?: PricingStrategy;
   aisleName?: string;
+  autoRestock?: boolean;
 }
 
 export interface ActionResponse {

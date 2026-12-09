@@ -12,6 +12,7 @@ import {
   doEndDay,
   doExpandAisles,
   doHireStaff,
+  doSetAutoRestock,
   doSetPrices,
   doSetStrategy,
   doStartDay,
@@ -52,6 +53,7 @@ type SessionRow = typeof gameSessions.$inferSelect;
 const ROLE_FOR_ACTION: Record<ActionRequest["type"], Role | null> = {
   buy_supplies: "buyer",
   expand_aisles: "buyer",
+  toggle_auto_restock: "buyer",
   set_prices: "seller",
   set_strategy: "seller",
   checkout: "cashier",
@@ -342,6 +344,10 @@ export async function applyAction(id: string, req: ActionRequest): Promise<Actio
         break;
       case "expand_aisles":
         outcome = doExpandAisles(d, playerName, req.aisleName);
+        break;
+      case "toggle_auto_restock":
+        if (typeof req.autoRestock !== "boolean") throw new GameError("Choose whether automatic restocking should be on or off.");
+        outcome = doSetAutoRestock(d, req.autoRestock, playerName);
         break;
       case "end_day":
         outcome = doEndDay(d, playerName);

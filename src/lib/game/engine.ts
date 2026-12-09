@@ -1,5 +1,7 @@
 import {
   AISLE_COST,
+  AUTO_RESTOCK_TARGET,
+  AUTO_RESTOCK_TRIGGER,
   BASE_ARRIVAL_RATE,
   BASE_CAPACITY,
   CAPACITY_PER_AISLE,
@@ -165,6 +167,7 @@ export function buildInitialDraft(scenario: ScenarioDef): GameDraft {
       prices: strategyPrices("standard"),
       customers: [],
       aisleNames: [],
+      autoRestock: false,
       ticksProcessed: 0,
       nextCustomerId: 1,
       receiptCounter: 0,
@@ -383,6 +386,8 @@ function runTick(d: GameDraft, trading: boolean) {
       ledger(d, "walkout", "system", `${c.name} walked out after waiting too long (−4% satisfaction)`, 0, -4);
     }
   }
+
+  if (s.autoRestock) runAutoRestock(d);
 }
 
 function spawnCustomer(d: GameDraft): Customer {
@@ -532,10 +537,28 @@ export function doCheckout(d: GameDraft, playerName: string): ActionOutcome {
   };
 }
 
+interface SupplyLine {
+  id: ProductId;
+  qty: number;
+  unit: number;
+  sub: number;
+}
+
+function receiveSupplies(d: GameDraft, lines: SupplyLine[], total: number, description: string): void {
+  for (const l of lines) {
+    const prev = d.state.stock[l.id];
+    const prevCost = d.state.avgCost[l.id];
+    d.state.avgCost[l.id] = Math.round(((prev * prevCost + l.qty * l.unit) / (prev + l.qty)) * 100) / 100;
+    d.state.stock[l.id] = prev + l.qty;
+  }
+  d.cash -= total;
+  ledger(d, "purchase", "buyer", description, -total, 0);
+}
+
 export function doBuySupplies(d: GameDraft, cart: Partial<StockMap>, playerName: string): ActionOutcome {
   assertNotFinished(d);
   const cap = capacityPerProduct(d);
-  const lines: { id: ProductId; qty: number; unit: number; sub: number }[] = [];
+  const lines: SupplyLine[] = [];
   let total = 0;
   let units = 0;
   for (const id of PRODUCT_IDS) {
@@ -551,21 +574,75 @@ export function doBuySupplies(d: GameDraft, cart: Partial<StockMap>, playerName:
   if (!lines.length) throw new GameError("Your supplier cart is empty (or those shelves are already full).");
   if (total > d.cash) throw new GameError(`Not enough cash: the order costs ${peso(total)} but you only have ${peso(d.cash)}.`);
 
-  for (const l of lines) {
-    const prev = d.state.stock[l.id];
-    const prevCost = d.state.avgCost[l.id];
-    d.state.avgCost[l.id] = Math.round(((prev * prevCost + l.qty * l.unit) / (prev + l.qty)) * 100) / 100;
-    d.state.stock[l.id] = prev + l.qty;
-  }
-  d.cash -= total;
   const summary = lines.map((l) => `${l.qty}× ${PRODUCT_BY_ID[l.id].name}`).join(", ");
-  ledger(d, "purchase", "buyer", `${playerName} bought ${summary} for ${peso(total)}`, -total, 0);
+  receiveSupplies(d, lines, total, `${playerName} bought ${summary} for ${peso(total)}`);
   const inv = inventoryValue(d);
   const pct = Math.round((inv / Math.max(1, inv + d.cash)) * 100);
   return {
     title: `Supplies purchased — ${peso(total)}`,
     detail: `${units} units added to the shelves. Cash fell by ${peso(total)}; it becomes an expense (cost of goods) only when the items sell.`,
     forecast: `Inventory is now worth ${peso(inv)} — ${pct}% of your working capital is sitting on shelves.`,
+  };
+}
+
+export function runAutoRestock(d: GameDraft): { units: number; total: number; summary: string } {
+  const cap = capacityPerProduct(d);
+  const target = Math.min(AUTO_RESTOCK_TARGET, cap);
+  const lines: SupplyLine[] = [];
+  let cashLeft = Math.max(0, d.cash);
+
+  const lowProducts = PRODUCTS
+    .map((p) => {
+      const stock = d.state.stock[p.id];
+      const unit = unitCost(d, p.id);
+      const room = Math.max(0, cap - stock);
+      const needed = stock <= AUTO_RESTOCK_TRIGGER ? Math.max(0, Math.min(target - stock, room)) : 0;
+      return { p, stock, unit, needed };
+    })
+    .filter((line) => line.needed > 0)
+    .sort((a, b) => a.stock - b.stock || b.p.popularity - a.p.popularity);
+
+  for (const line of lowProducts) {
+    if (cashLeft <= 0) break;
+    const fullCost = line.needed * line.unit;
+    const qty = cashLeft >= fullCost ? line.needed : Math.floor(cashLeft / line.unit);
+    if (qty <= 0) continue;
+    lines.push({ id: line.p.id, qty, unit: line.unit, sub: qty * line.unit });
+    cashLeft -= qty * line.unit;
+  }
+
+  const total = lines.reduce((a, l) => a + l.sub, 0);
+  const units = lines.reduce((a, l) => a + l.qty, 0);
+  if (!lines.length || total <= 0) return { units: 0, total: 0, summary: "" };
+  const summary = lines.map((l) => `${l.qty}× ${PRODUCT_BY_ID[l.id].name}`).join(", ");
+  receiveSupplies(d, lines, total, `Auto-restock added ${summary} for ${peso(total)}`);
+  chat(d, `🤖 Auto-restocked ${units} unit(s) for ${peso(total)}: ${summary}.`);
+  return { units, total, summary };
+}
+
+export function doSetAutoRestock(d: GameDraft, enabled: boolean, playerName: string): ActionOutcome {
+  assertNotFinished(d);
+  const current = Boolean(d.state.autoRestock);
+  if (current === enabled) {
+    throw new GameError(`Automatic restocking is already ${enabled ? "on" : "off"}.`);
+  }
+  d.state.autoRestock = enabled;
+  ledger(d, "info", "buyer", `${playerName} turned automatic restocking ${enabled ? "on" : "off"}`, 0, 0);
+
+  if (!enabled) {
+    chat(d, `🤖 Automatic restocking is off. The buyer must order supplies manually again.`);
+    return {
+      title: "Auto-restocking turned off",
+      detail: "Low shelves will no longer reorder automatically. Use the supplier cart or Fill buttons to restock manually.",
+    };
+  }
+
+  chat(d, `🤖 Automatic restocking is on. Products at ${AUTO_RESTOCK_TRIGGER} units or fewer will reorder toward ${AUTO_RESTOCK_TARGET} units, or as much as cash allows.`);
+  const immediate = runAutoRestock(d);
+  return {
+    title: "Auto-restocking turned on",
+    detail: `When any product drops to ${AUTO_RESTOCK_TRIGGER} units or fewer, the buyer automatically orders enough stock to reach ${AUTO_RESTOCK_TARGET}, or as much as cash allows.${immediate.units ? ` Immediate order: ${immediate.units} units for ${peso(immediate.total)}.` : ""}`,
+    forecast: "This is a shared store setting for the whole co-op team and stays active until someone turns it off.",
   };
 }
 
@@ -787,6 +864,7 @@ export function doEndDay(d: GameDraft, playerName: string): ActionOutcome {
 
 export function doStartDay(d: GameDraft, now: Date, playerName: string): ActionOutcome {
   if (d.status === "prep") {
+    if (d.state.autoRestock) runAutoRestock(d);
     d.status = "open";
     d.shiftStartedAt = now;
     d.state.ticksProcessed = 0;
@@ -827,6 +905,7 @@ export function doStartDay(d: GameDraft, now: Date, playerName: string): ActionO
     d.state.day.opex += event.expense;
     ledger(d, "expense", "system", `${event.title}: paid ${peso(event.expense)}`, -event.expense, 0);
   }
+  if (d.state.autoRestock) runAutoRestock(d);
   d.status = "open";
   d.shiftStartedAt = now;
   ledger(d, "info", "system", `${playerName} opened Day ${d.day} — ${event.title}`, 0, 0);

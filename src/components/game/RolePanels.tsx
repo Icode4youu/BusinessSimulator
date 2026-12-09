@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AISLE_COST, AUTO_RESTOCK_TARGET, DEFAULT_AISLE_NAMES, MAX_AISLES, MAX_STAFF, PRODUCTS, STAFF_WAGE, STRATEGY_LABEL, STRATEGY_MULT } from "@/lib/game/catalog";
+import { AISLE_COST, AUTO_RESTOCK_TARGET, AUTO_RESTOCK_TRIGGER, DEFAULT_AISLE_NAMES, MAX_AISLES, MAX_STAFF, PRODUCTS, STAFF_WAGE, STRATEGY_LABEL, STRATEGY_MULT } from "@/lib/game/catalog";
 import { strategyPrices } from "@/lib/game/engine";
 import { peso, pct } from "@/lib/game/format";
 import { previewPricing } from "@/lib/game/preview";
@@ -26,40 +26,6 @@ function StockBar({ value, max }: { value: number; max: number }) {
 
 // ---------------- BUYER ----------------
 
-function buildAutoRestockPlan(snap: PanelProps["snap"], cap: number) {
-  const target = Math.min(AUTO_RESTOCK_TARGET, cap);
-  const cart: Partial<StockMap> = {};
-  let cashLeft = Math.max(0, snap.cash);
-  let total = 0;
-  let fullTotal = 0;
-  let neededUnits = 0;
-  let affordableUnits = 0;
-
-  const lowProducts = PRODUCTS
-    .map((p) => {
-      const stock = snap.state.stock[p.id];
-      const unit = snap.unitCosts[p.id];
-      const room = Math.max(0, cap - stock);
-      const needed = Math.max(0, Math.min(target - stock, room));
-      return { p, stock, unit, needed };
-    })
-    .filter((line) => line.needed > 0)
-    .sort((a, b) => a.stock - b.stock || b.p.popularity - a.p.popularity);
-
-  for (const line of lowProducts) {
-    fullTotal += line.needed * line.unit;
-    neededUnits += line.needed;
-    const affordableQty = Math.max(0, Math.min(line.needed, Math.floor(cashLeft / line.unit)));
-    if (affordableQty <= 0) continue;
-    cart[line.p.id] = affordableQty;
-    cashLeft -= affordableQty * line.unit;
-    total += affordableQty * line.unit;
-    affordableUnits += affordableQty;
-  }
-
-  return { cart, total, fullTotal, neededUnits, affordableUnits, partial: total < fullTotal };
-}
-
 export function BuyerPanel({ snap, busy, act }: PanelProps) {
   const [cart, setCart] = useState<Record<ProductId, number>>({ drinks: 0, snacks: 0, pantry: 0, produce: 0, dairy: 0, bakery: 0 });
   const [aisleName, setAisleName] = useState("");
@@ -76,7 +42,7 @@ export function BuyerPanel({ snap, busy, act }: PanelProps) {
   });
   const total = lines.reduce((a, l) => a + l.sub, 0);
   const units = lines.reduce((a, l) => a + l.qty, 0);
-  const autoRestock = buildAutoRestockPlan(snap, cap);
+  const autoRestockEnabled = Boolean(snap.state.autoRestock);
   const capitalInStock = Math.round((snap.inventoryValue / Math.max(1, snap.inventoryValue + snap.cash)) * 100);
   const canExpand = snap.aisles < MAX_AISLES;
 
@@ -102,9 +68,8 @@ export function BuyerPanel({ snap, busy, act }: PanelProps) {
     if (effect) setAisleName("");
   }
 
-  async function automateRestocking() {
-    if (autoRestock.affordableUnits <= 0) return;
-    await act("buy_supplies", { cart: autoRestock.cart });
+  async function toggleAutoRestocking() {
+    await act("toggle_auto_restock", { autoRestock: !autoRestockEnabled });
   }
 
   return (
@@ -192,17 +157,15 @@ export function BuyerPanel({ snap, busy, act }: PanelProps) {
         </div>
         <button
           type="button"
-          className="btn btn-gold mt-2 w-full py-1.5 text-xs"
-          onClick={automateRestocking}
-          disabled={busy || autoRestock.affordableUnits <= 0 || snap.status === "finished"}
-          title={`Automatically buy low-stock products up to ${AUTO_RESTOCK_TARGET} units each`}
+          className={`btn mt-2 w-full py-1.5 text-xs ${autoRestockEnabled ? "btn-green" : "btn-gold"}`}
+          onClick={toggleAutoRestocking}
+          disabled={busy || snap.status === "finished"}
+          title={`Turn automatic restocking ${autoRestockEnabled ? "off" : "on"}`}
         >
-          ✨ Automate restocking
-          {autoRestock.affordableUnits > 0 && ` · ${autoRestock.affordableUnits} units for ${peso(autoRestock.total)}`}
+          🤖 Automate restocking · {autoRestockEnabled ? "ON" : "OFF"}
         </button>
         <p className="mt-1 text-[10px] leading-snug text-slate-400">
-          Targets {AUTO_RESTOCK_TARGET} units per product, lowest stock first. {autoRestock.partial ? "Cash is short, so this will be a partial restock." : "Uses current cash only."}
-          {units > 0 && " Manual cart entries are not included in auto-buy."}
+          Click once to keep it {autoRestockEnabled ? "running" : "active"}. While ON, products at {AUTO_RESTOCK_TRIGGER} units or fewer automatically reorder toward {AUTO_RESTOCK_TARGET} units, or as much as cash allows. Shared with the whole co-op team.
         </p>
         <ul className="mt-2 space-y-1.5">
           {lines.map(({ p, qty, room, unit, sub }) => (

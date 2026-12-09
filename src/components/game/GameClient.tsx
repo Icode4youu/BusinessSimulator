@@ -13,6 +13,7 @@ import type { ActionRequest, ActionType, ChatDTO, Effect, LedgerDTO, Role, Snaps
 const ROLE_FOR_ACTION: Record<ActionType, Role | null> = {
   buy_supplies: "buyer",
   expand_aisles: "buyer",
+  toggle_auto_restock: "buyer",
   set_prices: "seller",
   set_strategy: "seller",
   checkout: "cashier",
