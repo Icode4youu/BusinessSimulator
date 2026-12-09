@@ -264,31 +264,37 @@ function ShelfItems({
   const filled = Math.round(fill * slots * rows);
   const rects: React.ReactNode[] = [];
   let n = 0;
-  for (let r = rows - 1; r >= 0; r--) {
+  for (let r = 0; r < rows; r++) {
     for (let i = 0; i < slots; i++) {
       if (n >= filled) break;
       n++;
       const u = 0.12 + (i * (f.w - 0.24)) / slots;
       const uw = ((f.w - 0.24) / slots) * 0.82;
       const v = r * rowH + rowH * 0.22;
+      const ih = rowH * 0.7;
       rects.push(
-        <rect
-          key={`${r}-${i}`}
-          x={u}
-          y={v}
-          width={uw}
-          height={rowH * 0.7}
-          rx={0.04}
-          fill={i % 2 === 0 ? color : shade(color, -30)}
-          stroke="rgba(0,0,0,0.25)"
-          strokeWidth={0.015}
-        />,
+        <g key={`${r}-${i}`}>
+          <rect
+            x={u}
+            y={v}
+            width={uw}
+            height={ih}
+            rx={0.04}
+            fill={i % 2 === 0 ? color : shade(color, -30)}
+            stroke="rgba(0,0,0,0.25)"
+            strokeWidth={0.015}
+          />
+          <rect x={u + uw * 0.14} y={v + ih * 0.12} width={uw * 0.72} height={ih * 0.18} rx={0.02} fill="rgba(255,255,255,0.42)" />
+          <rect x={u + uw * 0.2} y={v + ih * 0.62} width={uw * 0.6} height={ih * 0.16} rx={0.02} fill="rgba(255,255,255,0.28)" />
+        </g>,
       );
     }
   }
   return (
     <g transform={faceY(f.x, f.y, f.d, f.h)}>
       <rect x={0} y={0} width={f.w} height={f.h} fill="#f8fafc" />
+      <rect x={0.04} y={0.04} width={f.w - 0.08} height={f.h - 0.08} fill="#e2e8f0" opacity={0.35} />
+      <rect x={0} y={0} width={f.w} height={0.12} fill={color} opacity={0.45} />
       {[0, 1, 2].map((r) => (
         <rect
           key={r}
@@ -329,22 +335,27 @@ function FridgeDoor({
   const filled = Math.round(fill * slots * rows);
   const rects: React.ReactNode[] = [];
   let n = 0;
-  for (let r = rows - 1; r >= 0; r--) {
+  for (let r = 0; r < rows; r++) {
     for (let i = 0; i < slots; i++) {
       if (n >= filled) break;
       n++;
       const u = 0.18 + (i * (f.d - 0.36)) / slots;
       const uw = ((f.d - 0.36) / slots) * 0.7;
+      const v = 0.15 + r * rowH + rowH * 0.25;
+      const ih = rowH * 0.65;
       rects.push(
-        <rect
-          key={`${r}-${i}`}
-          x={u}
-          y={0.15 + r * rowH + rowH * 0.25}
-          width={uw}
-          height={rowH * 0.65}
-          rx={0.04}
-          fill={i % 2 === 0 ? color : shade(color, -40)}
-        />,
+        <g key={`${r}-${i}`}>
+          <rect
+            x={u + uw * 0.12}
+            y={v}
+            width={uw * 0.76}
+            height={ih}
+            rx={0.05}
+            fill={i % 2 === 0 ? color : shade(color, -40)}
+          />
+          <rect x={u + uw * 0.3} y={v - 0.025} width={uw * 0.4} height={0.05} rx={0.015} fill={shade(color, -55)} />
+          <rect x={u + uw * 0.22} y={v + ih * 0.35} width={uw * 0.56} height={ih * 0.26} rx={0.015} fill="rgba(255,255,255,0.58)" />
+        </g>,
       );
     }
   }
@@ -400,17 +411,22 @@ function ProduceTop({ f, fill }: { f: Fixture; fill: number }) {
     for (let i = 0; i < cols; i++) {
       if (n >= total) break;
       n++;
+      const cx = 0.25 + (i * (f.w - 0.5)) / (cols - 1);
+      const cy = 0.3 + r * 0.5;
       dots.push(
-        <ellipse
-          key={`${r}-${i}`}
-          cx={0.25 + (i * (f.w - 0.5)) / (cols - 1)}
-          cy={0.3 + r * 0.5}
-          rx={0.16}
-          ry={0.16}
-          fill={colors[(i + r) % colors.length]}
-          stroke="rgba(0,0,0,0.2)"
-          strokeWidth={0.02}
-        />,
+        <g key={`${r}-${i}`}>
+          <ellipse
+            cx={cx}
+            cy={cy}
+            rx={0.16}
+            ry={0.16}
+            fill={colors[(i + r) % colors.length]}
+            stroke="rgba(0,0,0,0.2)"
+            strokeWidth={0.02}
+          />
+          <ellipse cx={cx - 0.04} cy={cy - 0.05} rx={0.045} ry={0.03} fill="rgba(255,255,255,0.35)" />
+          <ellipse cx={cx + 0.06} cy={cy - 0.11} rx={0.06} ry={0.025} fill="#166534" />
+        </g>,
       );
     }
   }
@@ -801,10 +817,11 @@ export default function StoreScene({
   for (const f of FIXTURES) {
     const p = PRODUCT_BY_ID[f.id];
     const stock = state.stock[f.id];
-    const fill = Math.max(
+    const rawFill = Math.max(
       0,
       Math.min(1, stock / Math.min(VISUAL_FILL_MAX, capacityPerProduct)),
     );
+    const fill = stock > 0 ? Math.max(0.12, Math.sqrt(rawFill)) : 0;
     const depth = f.x + f.w / 2 + f.y + f.d / 2;
     let node: React.ReactNode;
     if (f.kind === "fridge") {
