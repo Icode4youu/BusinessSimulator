@@ -251,17 +251,17 @@ function FixtureLabel({ f, label, color = "#0f172a" }: { f: Fixture; label: stri
 
 function ShelfItems({
   f,
-  fill,
+  units,
   color,
 }: {
   f: Fixture;
-  fill: number;
+  units: number;
   color: string;
 }) {
-  const rows = 3;
-  const slots = 6;
+  const rows = 5;
+  const slots = 8;
   const rowH = f.h / rows;
-  const filled = Math.round(fill * slots * rows);
+  const filled = Math.min(Math.floor(units), slots * rows);
   const rects: React.ReactNode[] = [];
   let n = 0;
   for (let r = 0; r < rows; r++) {
@@ -295,7 +295,7 @@ function ShelfItems({
       <rect x={0} y={0} width={f.w} height={f.h} fill="#f8fafc" />
       <rect x={0.04} y={0.04} width={f.w - 0.08} height={f.h - 0.08} fill="#e2e8f0" opacity={0.35} />
       <rect x={0} y={0} width={f.w} height={0.12} fill={color} opacity={0.45} />
-      {[0, 1, 2].map((r) => (
+      {Array.from({ length: rows }, (_, r) => (
         <rect
           key={r}
           x={0}
@@ -322,17 +322,17 @@ function ShelfItems({
 
 function FridgeDoor({
   f,
-  fill,
+  units,
   color,
 }: {
   f: Fixture;
-  fill: number;
+  units: number;
   color: string;
 }) {
-  const rows = 4;
+  const rows = 8;
   const slots = 5;
   const rowH = (f.h - 0.3) / rows;
-  const filled = Math.round(fill * slots * rows);
+  const filled = Math.min(Math.floor(units), slots * rows);
   const rects: React.ReactNode[] = [];
   let n = 0;
   for (let r = 0; r < rows; r++) {
@@ -393,7 +393,7 @@ function FridgeDoor({
   );
 }
 
-function ProduceTop({ f, fill }: { f: Fixture; fill: number }) {
+function ProduceTop({ f, units }: { f: Fixture; units: number }) {
   const colors = [
     "#22c55e",
     "#ef4444",
@@ -403,8 +403,8 @@ function ProduceTop({ f, fill }: { f: Fixture; fill: number }) {
     "#16a34a",
   ];
   const cols = 8;
-  const rows = 2;
-  const total = Math.round(fill * cols * rows);
+  const rows = 5;
+  const total = Math.min(Math.floor(units), cols * rows);
   const dots: React.ReactNode[] = [];
   let n = 0;
   for (let r = 0; r < rows; r++) {
@@ -412,20 +412,20 @@ function ProduceTop({ f, fill }: { f: Fixture; fill: number }) {
       if (n >= total) break;
       n++;
       const cx = 0.25 + (i * (f.w - 0.5)) / (cols - 1);
-      const cy = 0.3 + r * 0.5;
+      const cy = 0.2 + (r * (f.d - 0.4)) / (rows - 1);
       dots.push(
         <g key={`${r}-${i}`}>
           <ellipse
             cx={cx}
             cy={cy}
-            rx={0.16}
-            ry={0.16}
+            rx={0.13}
+            ry={0.1}
             fill={colors[(i + r) % colors.length]}
             stroke="rgba(0,0,0,0.2)"
             strokeWidth={0.02}
           />
-          <ellipse cx={cx - 0.04} cy={cy - 0.05} rx={0.045} ry={0.03} fill="rgba(255,255,255,0.35)" />
-          <ellipse cx={cx + 0.06} cy={cy - 0.11} rx={0.06} ry={0.025} fill="#166534" />
+          <ellipse cx={cx - 0.035} cy={cy - 0.03} rx={0.035} ry={0.02} fill="rgba(255,255,255,0.35)" />
+          <ellipse cx={cx + 0.045} cy={cy - 0.07} rx={0.045} ry={0.018} fill="#166534" />
         </g>,
       );
     }
@@ -817,11 +817,7 @@ export default function StoreScene({
   for (const f of FIXTURES) {
     const p = PRODUCT_BY_ID[f.id];
     const stock = state.stock[f.id];
-    const rawFill = Math.max(
-      0,
-      Math.min(1, stock / Math.min(VISUAL_FILL_MAX, capacityPerProduct)),
-    );
-    const fill = stock > 0 ? Math.max(0.12, Math.sqrt(rawFill)) : 0;
+    const visualUnits = Math.max(0, Math.min(stock, VISUAL_FILL_MAX, capacityPerProduct));
     const depth = f.x + f.w / 2 + f.y + f.d / 2;
     let node: React.ReactNode;
     if (f.kind === "fridge") {
@@ -839,7 +835,7 @@ export default function StoreScene({
           />
           <FridgeDoor
             f={f}
-            fill={fill}
+            units={visualUnits}
             color={f.id === "dairy" ? "#fef3c7" : p.color}
           />
         </g>
@@ -857,7 +853,7 @@ export default function StoreScene({
             left="#92400e"
             right="#b45309"
           />
-          <ProduceTop f={f} fill={fill} />
+          <ProduceTop f={f} units={visualUnits} />
         </g>
       );
     } else {
@@ -873,7 +869,7 @@ export default function StoreScene({
             left="#f8fafc"
             right="#cbd5e1"
           />
-          <ShelfItems f={f} fill={fill} color={p.color} />
+          <ShelfItems f={f} units={visualUnits} color={p.color} />
         </g>
       );
     }
