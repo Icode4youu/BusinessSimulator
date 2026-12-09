@@ -4,8 +4,7 @@ services:
     runtime: node
     plan: free
     buildCommand: npm ci --include=dev && npm run build
-    preDeployCommand: npm run db:migrate
-    startCommand: npm run start
+    startCommand: npm run db:migrate:runtime && npm run start
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
