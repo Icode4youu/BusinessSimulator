@@ -1,0 +1,492 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import ChatBox from "@/components/game/ChatBox";
+import Hud from "@/components/game/Hud";
+import { DaySummaryModal, ResultsModal } from "@/components/game/Modals";
+import { BuyerPanel, CashierPanel, FinancialReport, SellerPanel } from "@/components/game/RolePanels";
+import StoreScene, { type Popup } from "@/components/game/StoreScene";
+import { AISLE_COST, ROLE_META, STAFF_WAGE, STRATEGY_LABEL, TICK_MS } from "@/lib/game/catalog";
+import { peso, pct, stars } from "@/lib/game/format";
+import type { ActionRequest, ActionType, ChatDTO, Effect, LedgerDTO, Role, Snapshot } from "@/lib/game/types";
+
+const ROLE_FOR_ACTION: Record<ActionType, Role | null> = {
+  buy_supplies: "buyer",
+  expand_aisles: "buyer",
+  set_prices: "seller",
+  set_strategy: "seller",
+  checkout: "cashier",
+  hire_staff: "cashier",
+  dismiss_staff: "cashier",
+  end_day: null,
+  start_day: null,
+};
+
+const LS_EVENT = "vsm-storage";
+
+function useLocalStorage(key: string, fallback: string): [string, (v: string) => void] {
+  const subscribe = useCallback((cb: () => void) => {
+    window.addEventListener("storage", cb);
+    window.addEventListener(LS_EVENT, cb);
+    return () => {
+      window.removeEventListener("storage", cb);
+      window.removeEventListener(LS_EVENT, cb);
+    };
+  }, []);
+  const value = useSyncExternalStore(
+    subscribe,
+    () => localStorage.getItem(key) ?? fallback,
+    () => fallback,
+  );
+  const set = useCallback(
+    (v: string) => {
+      localStorage.setItem(key, v);
+      window.dispatchEvent(new Event(LS_EVENT));
+    },
+    [key],
+  );
+  return [value, set];
+}
+
+function popupFor(entry: LedgerDTO): Popup | null {
+  const dx = Math.round((Math.random() - 0.5) * 40);
+  const base = { id: `p-${entry.id}`, dx };
+  switch (entry.kind) {
+    case "sale":
+      return { ...base, text: peso(entry.cashDelta, true), color: "#4ade80", at: "counter" };
+    case "walkout":
+    case "missing":
+      return { ...base, text: `😠 ${entry.satisfactionDelta}%`, color: "#f87171", at: "counter" };
+    case "purchase":
+      return { ...base, text: `📦 ${peso(entry.cashDelta, true)}`, color: "#93c5fd", at: "dock" };
+    case "wage":
+    case "upgrade":
+    case "rent":
+    case "expense":
+      return entry.cashDelta !== 0 ? { ...base, text: peso(entry.cashDelta, true), color: "#fdba74", at: "counter" } : null;
+    default:
+      return null;
+  }
+}
+
+function DeltaChips({ effect }: { effect: Effect }) {
+  const d = effect.delta;
+  const chips: { label: string; value: string; tone: "pos" | "neg" }[] = [];
+  if (d.cash) chips.push({ label: "Cash", value: peso(d.cash, true), tone: d.cash > 0 ? "pos" : "neg" });
+  if (d.expenses) chips.push({ label: "Expenses", value: peso(d.expenses, true), tone: d.expenses > 0 ? "neg" : "pos" });
+  if (d.profit) chips.push({ label: "Profit", value: peso(d.profit, true), tone: d.profit > 0 ? "pos" : "neg" });
+  if (d.satisfaction) chips.push({ label: "Satisfaction", value: `${d.satisfaction > 0 ? "+" : ""}${d.satisfaction}%`, tone: d.satisfaction > 0 ? "pos" : "neg" });
+  if (d.stock) chips.push({ label: "Stock", value: `${d.stock > 0 ? "+" : ""}${d.stock} units`, tone: d.stock > 0 ? "pos" : "neg" });
+  if (!chips.length) return <p className="text-[10px] text-slate-400">No immediate change in cash — effects will show in demand.</p>;
+  return (
+    <div className="flex flex-wrap gap-1">
+      {chips.map((c) => (
+        <span key={c.label} className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${c.tone === "pos" ? "bg-emerald-500/20 text-emerald-200" : "bg-rose-500/20 text-rose-200"}`}>
+          {c.label} {c.value}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export default function GameClient({ initial }: { initial: Snapshot }) {
+  const [snap, setSnap] = useState<Snapshot>(initial);
+  const [storedRole, setStoredRole] = useLocalStorage("vsm-role", "buyer");
+  const [storedName, setStoredName] = useLocalStorage("vsm-name", "");
+  const role: Role = storedRole === "seller" || storedRole === "cashier" ? storedRole : "buyer";
+  const name = storedName || "Player";
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<Effect[]>([]);
+  const [log, setLog] = useState<Effect[]>([]);
+  const [popups, setPopups] = useState<Popup[]>([]);
+  const [clock, setClock] = useState(() => ({ now: new Date(initial.serverNow).getTime(), offset: 0 }));
+  const [feedOpen, setFeedOpen] = useState(true);
+  const [reviewedDay, setReviewedDay] = useState<number | null>(null);
+
+  const offsetRef = useRef(0);
+  const lastLedgerId = useRef(initial.ledger.reduce((m, l) => Math.max(m, l.id), 0));
+  const lastServerNow = useRef(new Date(initial.serverNow).getTime());
+  const roleRef = useRef<Role>(role);
+  const nameRef = useRef(name);
+  const busyRef = useRef(false);
+
+  useEffect(() => {
+    roleRef.current = role;
+    nameRef.current = name;
+  }, [role, name]);
+
+  useEffect(() => {
+    offsetRef.current = new Date(initial.serverNow).getTime() - Date.now();
+  }, [initial.serverNow]);
+
+  const setRole = useCallback(
+    (r: Role) => {
+      setStoredRole(r);
+      roleRef.current = r;
+    },
+    [setStoredRole],
+  );
+
+  const updateName = (n: string) => {
+    const clean = n.slice(0, 24);
+    setStoredName(clean);
+    nameRef.current = clean || "Player";
+  };
+
+  const ingest = useCallback((s: Snapshot) => {
+    const serverNow = new Date(s.serverNow).getTime();
+    if (serverNow < lastServerNow.current) return;
+    lastServerNow.current = serverNow;
+    offsetRef.current = serverNow - Date.now();
+    const fresh = s.ledger.filter((l) => l.id > lastLedgerId.current).sort((a, b) => a.id - b.id);
+    if (fresh.length) {
+      lastLedgerId.current = fresh[fresh.length - 1].id;
+      const created = fresh.map(popupFor).filter((p): p is Popup => p !== null).slice(-4);
+      if (created.length) {
+        setPopups((prev) => [...prev, ...created].slice(-8));
+        setTimeout(() => setPopups((prev) => prev.filter((p) => !created.some((c) => c.id === p.id))), 1700);
+      }
+    }
+    setSnap(s);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const poll = async () => {
+      if (busyRef.current) return;
+      try {
+        const res = await fetch(`/api/sessions/${initial.id}/tick`, { method: "POST" });
+        if (res.ok && !cancelled) ingest((await res.json()) as Snapshot);
+      } catch {
+        /* network hiccup — try again next tick */
+      }
+    };
+    const iv = setInterval(poll, TICK_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(iv);
+    };
+  }, [initial.id, ingest]);
+
+  useEffect(() => {
+    const iv = setInterval(() => setClock({ now: Date.now(), offset: offsetRef.current }), 500);
+    return () => clearInterval(iv);
+  }, []);
+
+  const pushEffect = useCallback((effect: Effect) => {
+    setToasts((t) => [effect, ...t].slice(0, 3));
+    setLog((l) => [effect, ...l].slice(0, 12));
+    setTimeout(() => setToasts((t) => t.filter((e) => e.id !== effect.id)), 6500);
+  }, []);
+
+  const act = useCallback(
+    async (type: ActionType, extra?: Partial<ActionRequest>): Promise<Effect | null> => {
+      if (busyRef.current) return null;
+      const required = ROLE_FOR_ACTION[type];
+      let useRole = roleRef.current;
+      if (required && required !== useRole) {
+        setRole(required);
+        useRole = required;
+      }
+      busyRef.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        const res = await fetch(`/api/sessions/${initial.id}/action`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type, role: useRole, playerName: nameRef.current, ...extra }),
+        });
+        const data = (await res.json()) as { snapshot?: Snapshot; effect?: Effect; error?: string };
+        if (!res.ok || !data.snapshot || !data.effect) {
+          setError(data.error ?? "Action failed.");
+          setTimeout(() => setError(null), 4000);
+          return null;
+        }
+        ingest(data.snapshot);
+        pushEffect(data.effect);
+        return data.effect;
+      } catch {
+        setError("Network error — please try again.");
+        return null;
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    },
+    [initial.id, ingest, pushEffect, setRole],
+  );
+
+  const sendChat = useCallback(
+    async (message: string) => {
+      const res = await fetch(`/api/sessions/${initial.id}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: roleRef.current, author: nameRef.current, message }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { message: ChatDTO };
+      setSnap((s) => (s.chat.some((m) => m.id === data.message.id) ? s : { ...s, chat: [...s.chat, data.message].slice(-60) }));
+    },
+    [initial.id],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+      if (e.code === "Space" && !e.repeat) {
+        // Space is the global "serve next customer" key (also prevents re-clicking a focused button).
+        e.preventDefault();
+        void act("checkout");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [act]);
+
+  const remainingMs = useMemo(() => {
+    if (!snap.shiftEndsAt) return 0;
+    return Math.max(0, new Date(snap.shiftEndsAt).getTime() - (clock.now + clock.offset));
+  }, [snap.shiftEndsAt, clock]);
+
+  const queued = snap.state.customers.filter((c) => c.state === "queued").length;
+  const totalStock = Object.values(snap.state.stock).reduce((a, b) => a + b, 0);
+  const stockLevel = (totalStock / (snap.capacityPerProduct * 6)) * 100;
+  const lastReceipt = snap.receipts[0];
+  const lastSummary = snap.state.history[snap.state.history.length - 1];
+  const endDayLabel = snap.closing ? "🌙 End day" : "End day early";
+
+  function endDay() {
+    if (snap.status !== "open") return;
+    if (!snap.closing && remainingMs > 10000 && !window.confirm("There is still trading time left. End the day now?")) return;
+    void act("end_day");
+  }
+
+  const panelProps = { snap, busy, act, sendChat };
+
+  return (
+    <div className="mx-auto max-w-[1600px] space-y-3 p-2 sm:p-3">
+      <Hud snap={snap} remainingMs={remainingMs} />
+
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+        <section className="min-w-0 space-y-3">
+          <div className="panel relative overflow-hidden bg-gradient-to-b from-navy-800 to-navy-950 p-1">
+            <StoreScene snap={snap} popups={popups} onCounterClick={() => void act("checkout")} />
+
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-white/10 px-2 py-2 text-[10px] text-slate-200 sm:hidden">
+              <p>
+                Rating: <span className="font-bold text-gold-300">{stars(snap.satisfaction)}</span>
+              </p>
+              <p>
+                Stock: <span className={`font-bold ${stockLevel < 20 ? "text-rose-300" : "text-emerald-300"}`}>{pct(stockLevel)}</span>
+              </p>
+              <p>
+                Customers: <span className="font-bold text-white">{snap.state.customers.length}</span> ({queued} in line)
+              </p>
+              <p>
+                Day {snap.day} · staff {snap.staff} · aisles {snap.aisles}
+              </p>
+            </div>
+
+            {/* Store stats */}
+            <div className="absolute bottom-3 left-3 hidden rounded-xl border border-white/10 bg-navy-950/85 px-3 py-2 text-[11px] text-slate-200 shadow-lg backdrop-blur sm:block">
+              <p>
+                Store rating: <span className="font-bold text-gold-300">{stars(snap.satisfaction)}</span> <span className="text-slate-400">({pct(snap.satisfaction)})</span>
+              </p>
+              <p>
+                Stock level: <span className={`font-bold ${stockLevel < 20 ? "text-rose-300" : "text-emerald-300"}`}>{pct(stockLevel)}</span>
+              </p>
+              <p>
+                Active customers: <span className="font-bold text-white">{snap.state.customers.length}</span>{" "}
+                <span className="text-slate-400">({queued} in line)</span>
+              </p>
+              <p>
+                Day {snap.day} · staff {snap.staff} · aisles {snap.aisles}
+              </p>
+            </div>
+
+            {/* Impact feed */}
+            <div className="absolute top-3 left-3 hidden w-[min(280px,60%)] sm:block">
+              <button type="button" onClick={() => setFeedOpen((o) => !o)} className="mb-1 rounded-lg border border-white/10 bg-navy-950/85 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-gold-300 backdrop-blur">
+                ⚡ Decision impact {feedOpen ? "▾" : "▸"}
+              </button>
+              {feedOpen && (
+                <div className="space-y-1">
+                  {log.length === 0 && (
+                    <p className="rounded-lg bg-navy-950/80 px-2 py-1.5 text-[10px] text-slate-300 backdrop-blur">
+                      Every action shows its effect on cash, expenses, profit and satisfaction here — risk-free.
+                    </p>
+                  )}
+                  {log.slice(0, 3).map((e) => (
+                    <div key={e.id} className="fade-in rounded-lg border border-white/10 bg-navy-950/85 px-2 py-1.5 backdrop-blur">
+                      <p className="truncate text-[11px] font-bold text-white">
+                        <span style={{ color: e.role === "system" ? "#94a3b8" : ROLE_META[e.role].color }}>{e.role === "system" ? "Team" : ROLE_META[e.role].label}</span> · {e.title}
+                      </p>
+                      <DeltaChips effect={e} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Latest receipt */}
+            {lastReceipt && (
+              <div className="absolute right-3 bottom-3 hidden w-44 rotate-1 rounded bg-white p-2 text-[10px] text-slate-900 shadow-xl sm:block" style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+                <p className="text-center text-[11px] font-black tracking-widest">RECEIPT</p>
+                <p className="text-center text-slate-500">{lastReceipt.receiptNo}</p>
+                <p className="mt-1">Customer: {lastReceipt.customerName}</p>
+                <ul className="mt-1 border-t border-dashed border-slate-300 pt-1">
+                  {lastReceipt.items.map((it) => (
+                    <li key={it.productId} className="flex justify-between">
+                      <span className="truncate">
+                        {it.qty}x {it.name.split(" ")[0]} @ {peso(it.unitPrice)}
+                      </span>
+                      <span>{peso(it.lineTotal)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-1 flex justify-between border-t border-dashed border-slate-300 pt-1 font-black">
+                  <span>Total:</span>
+                  <span>{peso(lastReceipt.total)}</span>
+                </p>
+                <p className="flex justify-between text-emerald-700">
+                  <span>Profit:</span>
+                  <span>{peso(lastReceipt.profit, true)}</span>
+                </p>
+              </div>
+            )}
+
+            {/* Banners */}
+            {snap.status === "prep" && (
+              <div className="relative z-10 mx-auto mt-2 w-[calc(100%-0.5rem)] rounded-xl border border-gold-400/50 bg-navy-950/90 px-3 py-2 text-center shadow-lg backdrop-blur sm:absolute sm:top-3 sm:left-1/2 sm:mx-0 sm:mt-0 sm:w-[min(520px,90%)] sm:-translate-x-1/2 sm:px-4">
+                <p className="text-xs font-black uppercase tracking-wider text-gold-300">🛠 Prep time — the doors are still closed</p>
+                <p className="mt-0.5 text-[11px] text-slate-200">
+                  Buyer: stock the shelves · Seller: set prices · Cashier: consider staff. Then open the store to start the {snap.scenario.shiftSeconds}s shift.
+                </p>
+                <button type="button" className="btn btn-gold mt-2 px-4 py-1.5 text-xs" onClick={() => void act("start_day")} disabled={busy}>
+                  🔔 Open the store (Day 1)
+                </button>
+              </div>
+            )}
+            {snap.status === "summary" && reviewedDay === snap.day && (
+              <div className="relative z-10 mx-auto mt-2 w-[calc(100%-0.5rem)] rounded-xl border border-gold-400/50 bg-navy-950/90 px-3 py-2 text-center shadow-lg backdrop-blur sm:absolute sm:top-3 sm:left-1/2 sm:mx-0 sm:mt-0 sm:w-[min(520px,90%)] sm:-translate-x-1/2 sm:px-4">
+                <p className="text-xs font-black uppercase tracking-wider text-gold-300">🌙 Day {snap.day} closed — preparing for Day {snap.day + 1}</p>
+                <p className="mt-0.5 text-[11px] text-slate-200">Restock, reprice and adjust staff now. Customers only arrive once the doors open.</p>
+                <div className="mt-2 flex justify-center gap-2">
+                  <button type="button" className="btn btn-ghost px-3 py-1.5 text-xs" onClick={() => setReviewedDay(null)}>
+                    View report
+                  </button>
+                  <button type="button" className="btn btn-gold px-4 py-1.5 text-xs" onClick={() => void act("start_day")} disabled={busy}>
+                    ☀️ Open Day {snap.day + 1}
+                  </button>
+                </div>
+              </div>
+            )}
+            {snap.status === "open" && snap.closing && (
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 rounded-xl border border-rose-400/50 bg-rose-600/90 px-4 py-1.5 text-center text-xs font-bold text-white shadow-lg">
+                Doors closed — serve the remaining {snap.state.customers.length} customer(s), then end the day.
+              </div>
+            )}
+            {error && (
+              <div className="toast absolute top-12 left-1/2 -translate-x-1/2 rounded-xl border border-rose-400/50 bg-rose-500/90 px-4 py-2 text-xs font-bold text-white shadow-lg">
+                {error}
+              </div>
+            )}
+
+            {/* Toasts */}
+            <div className="absolute top-2 right-2 flex w-[min(300px,calc(100%-1rem))] flex-col gap-2 sm:top-3 sm:right-3">
+              {toasts.map((e) => (
+                <div key={e.id} className="toast rounded-xl border border-gold-400/40 bg-navy-950/90 p-3 shadow-xl backdrop-blur">
+                  <p className="text-xs font-black text-white">{e.title}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-300">{e.detail}</p>
+                  {e.forecast && <p className="mt-0.5 text-[11px] text-gold-200">↳ {e.forecast}</p>}
+                  <div className="mt-1.5">
+                    <DeltaChips effect={e} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Action bar */}
+          <div className="panel grid grid-cols-2 items-stretch gap-2 p-2 sm:flex sm:flex-wrap sm:items-center">
+            <button type="button" className="btn btn-blue w-full sm:w-auto" onClick={() => setRole("buyer")}>
+              🛒 Restock
+            </button>
+            <button type="button" className="btn btn-orange w-full sm:w-auto" onClick={() => setRole("seller")}>
+              🏷️ Set price ({STRATEGY_LABEL[snap.pricingStrategy]})
+            </button>
+            <button type="button" className="btn btn-green w-full sm:w-auto" onClick={() => void act("expand_aisles")} disabled={busy || snap.aisles >= 3 || snap.cash < AISLE_COST || snap.status === "finished"}>
+              🏗️ Expand aisles ({peso(AISLE_COST)})
+            </button>
+            <button type="button" className="btn btn-green w-full sm:w-auto" onClick={() => void act("hire_staff")} disabled={busy || snap.staff >= 3 || snap.cash < STAFF_WAGE || snap.status === "finished"}>
+              👩‍💼 Hire staff ({peso(STAFF_WAGE)})
+            </button>
+            <button type="button" className={`btn btn-gold col-span-2 w-full px-4 py-2.5 sm:col-span-1 sm:ml-auto sm:w-auto ${queued >= 4 ? "pulse-ring" : ""}`} onClick={() => void act("checkout")} disabled={busy || snap.status !== "open" || queued === 0}>
+              🧾 Checkout &amp; issue receipt {queued > 0 && `(${queued})`}
+            </button>
+            {snap.status === "prep" || snap.status === "summary" ? (
+              <button type="button" className="btn btn-gold col-span-2 w-full sm:col-span-1 sm:w-auto" onClick={() => void act("start_day")} disabled={busy}>
+                {snap.status === "prep" ? "🔔 Open store" : `☀️ Open Day ${snap.day + 1}`}
+              </button>
+            ) : (
+              <button type="button" className={`btn col-span-2 w-full sm:col-span-1 sm:w-auto ${snap.closing ? "btn-red" : "btn-ghost"}`} onClick={endDay} disabled={busy || snap.status !== "open"}>
+                {endDayLabel}
+              </button>
+            )}
+          </div>
+        </section>
+
+        <aside className="panel scrollbar-thin min-w-0 space-y-4 p-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-y-auto">
+          <div>
+            <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/30 p-1">
+              {(["buyer", "seller", "cashier"] as Role[]).map((r) => {
+                const meta = ROLE_META[r];
+                const active = role === r;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setRole(r)}
+                    className={`truncate rounded-lg px-1 py-1.5 text-[10px] font-black uppercase tracking-wider transition sm:px-2 sm:text-xs ${active ? "text-navy-950" : "text-slate-300 hover:bg-white/10"}`}
+                    style={active ? { background: meta.color } : undefined}
+                  >
+                    {meta.emoji} {meta.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="min-w-0 flex-1 text-xs">
+                <span className="text-slate-400">Active role: </span>
+                <span className="font-black" style={{ color: ROLE_META[role].color }}>
+                  {ROLE_META[role].label}
+                </span>
+                <span className="block text-[10px] text-slate-400">{ROLE_META[role].tagline}</span>
+              </p>
+              <label className="flex items-center gap-1 text-[10px] text-slate-400">
+                You:
+                <input className="input w-24 min-w-20 py-1 text-[11px]" value={name} onChange={(e) => updateName(e.target.value)} aria-label="Your name" />
+              </label>
+            </div>
+          </div>
+
+          {role === "buyer" && <BuyerPanel {...panelProps} />}
+          {role === "seller" && <SellerPanel {...panelProps} />}
+          {role === "cashier" && <CashierPanel {...panelProps} />}
+
+          <FinancialReport snap={snap} />
+
+          <ChatBox messages={snap.chat} role={role} playerName={name} onSend={sendChat} />
+        </aside>
+      </div>
+
+      {snap.status === "summary" && lastSummary && reviewedDay !== snap.day && (
+        <DaySummaryModal summary={lastSummary} snap={snap} busy={busy} onStartDay={() => void act("start_day")} onDismiss={() => setReviewedDay(snap.day)} />
+      )}
+      {snap.status === "finished" && snap.state.result && <ResultsModal result={snap.state.result} snap={snap} scenarioTitle={snap.scenario.title} />}
+    </div>
+  );
+}

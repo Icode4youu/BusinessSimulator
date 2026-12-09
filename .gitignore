@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+out/
+build/
+
+# Environment files
+.env*
+!.env.example
+
+# TypeScript cache
+*.tsbuildinfo
+
+# OS/editor files
+.DS_Store
+*.swp
+
+# Deployment/tooling
+.vercel/
+coverage/
