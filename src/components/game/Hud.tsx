@@ -21,7 +21,7 @@ export default function Hud({ snap, remainingMs }: { snap: Snapshot; remainingMs
           : "FINISHED";
 
   return (
-    <header className="grid gap-2 sm:gap-3 md:grid-cols-2 lg:grid-cols-[minmax(240px,1fr)_minmax(320px,1.4fr)_minmax(260px,1fr)]">
+    <header className="game-hud grid gap-2 sm:gap-3 md:grid-cols-2 lg:grid-cols-[minmax(240px,1fr)_minmax(320px,1.4fr)_minmax(260px,1fr)]">
       <div className="panel flex min-w-0 items-center gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
         <Link href="/" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-gold-300 to-orange-500 text-2xl shadow" title="Back to lobby">
           🏪
@@ -39,11 +39,11 @@ export default function Hud({ snap, remainingMs }: { snap: Snapshot; remainingMs
       </div>
 
       <div className="panel flex min-w-0 flex-col items-center justify-center gap-1 px-3 py-2 text-center sm:px-4 md:col-span-2 lg:col-span-1">
-        <p className={`text-xs font-black uppercase tracking-[0.2em] ${urgent ? "text-rose-300 blink" : "text-slate-300"}`}>
+        <p className={`hud-timer-label text-xs font-black uppercase tracking-[0.2em] ${urgent ? "text-rose-300 blink" : "text-slate-300"}`}>
           Time remaining:{" "}
           <span className={`font-mono text-base ${urgent ? "text-rose-200" : "text-white"}`}>{timerLabel}</span>
         </p>
-        <p className="w-full max-w-xl rounded-lg bg-gold-400/15 px-3 py-1 text-[11px] leading-snug font-bold uppercase tracking-wider break-words text-gold-200 ring-1 ring-gold-400/40">
+        <p className="hud-market w-full max-w-xl rounded-lg bg-gold-400/15 px-3 py-1 text-[11px] leading-snug font-bold uppercase tracking-wider break-words text-gold-200 ring-1 ring-gold-400/40">
           Market event: {snap.state.event.emoji} {snap.state.event.title} — {snap.state.event.description}
         </p>
         <div className="flex w-full max-w-md items-center gap-2 text-[11px] text-slate-300">
@@ -62,20 +62,20 @@ export default function Hud({ snap, remainingMs }: { snap: Snapshot; remainingMs
           <p className="truncate font-black uppercase tracking-wide text-white">
             Day {snap.day}
             <span className="text-slate-400"> / {snap.scenario.days}</span>
-            <span className="ml-2 text-xs font-bold text-gold-300">{snap.state.event.title}</span>
+            <span className="hud-secondary ml-2 text-xs font-bold text-gold-300">{snap.state.event.title}</span>
           </p>
           <div className="mt-0.5 grid grid-cols-2 gap-x-3 text-xs">
             <p className="text-slate-300">
               Cash: <span className="font-black text-emerald-300">{peso(snap.cash)}</span>
             </p>
-            <p className="text-slate-300">
+            <p className="hud-secondary text-slate-300">
               Net profit:{" "}
               <span className={`font-black ${netProfit >= 0 ? "text-emerald-300" : "text-rose-300"}`}>{peso(netProfit, true)}</span>
             </p>
             <p className="text-slate-300">
               Rating: <span className="font-bold text-gold-300">{stars(snap.satisfaction)}</span>
             </p>
-            <p className="text-slate-300">
+            <p className="hud-secondary text-slate-300">
               Happy: <span className="font-bold text-white">{pct(snap.satisfaction)}</span>
             </p>
           </div>

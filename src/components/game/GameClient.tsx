@@ -89,6 +89,29 @@ function DeltaChips({ effect }: { effect: Effect }) {
   );
 }
 
+function RailButton({
+  icon,
+  label,
+  tone,
+  onClick,
+  disabled,
+  pulse = false,
+}: {
+  icon: string;
+  label: string;
+  tone: "blue" | "orange" | "green" | "gold" | "ghost" | "red";
+  onClick: () => void;
+  disabled?: boolean;
+  pulse?: boolean;
+}) {
+  return (
+    <button type="button" className={`mobile-rail-button btn-${tone} ${pulse ? "pulse-ring" : ""}`} onClick={onClick} disabled={disabled} title={label} aria-label={label}>
+      <span aria-hidden>{icon}</span>
+      <span>{label}</span>
+    </button>
+  );
+}
+
 export default function GameClient({ initial }: { initial: Snapshot }) {
   const [snap, setSnap] = useState<Snapshot>(initial);
   const [storedRole, setStoredRole] = useLocalStorage("vsm-role", "buyer");
@@ -267,13 +290,36 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
   const panelProps = { snap, busy, act, sendChat };
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-3 p-2 sm:p-3">
+    <div className="game-shell mx-auto max-w-[1600px] space-y-3 p-2 sm:p-3">
       <Hud snap={snap} remainingMs={remainingMs} />
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="game-layout grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <section className="min-w-0 space-y-3">
           <div className="panel relative overflow-hidden bg-gradient-to-b from-navy-800 to-navy-950 p-1">
             <StoreScene snap={snap} popups={popups} onCounterClick={() => void act("checkout")} />
+
+            <div className="mobile-action-rail" aria-label="Quick game actions">
+              <RailButton
+                icon="🧾"
+                label={queued > 0 ? `Serve ${queued}` : "Serve"}
+                tone="gold"
+                pulse={queued >= 4}
+                onClick={() => void act("checkout")}
+                disabled={busy || snap.status !== "open" || queued === 0}
+              />
+              <RailButton icon="🛒" label="Stock" tone="blue" onClick={() => setRole("buyer")} />
+              <RailButton icon="🏷️" label="Price" tone="orange" onClick={() => setRole("seller")} />
+              <RailButton
+                icon="👩‍💼"
+                label="Staff"
+                tone="green"
+                onClick={() => void act("hire_staff")}
+                disabled={busy || snap.staff >= 3 || snap.cash < STAFF_WAGE || snap.status === "finished"}
+              />
+              {snap.status === "open" && (
+                <RailButton icon="🌙" label="End" tone={snap.closing ? "red" : "ghost"} onClick={endDay} disabled={busy} />
+              )}
+            </div>
 
             <div className="grid grid-cols-2 gap-x-3 gap-y-1 border-t border-white/10 px-2 py-2 text-[10px] text-slate-200 sm:hidden">
               <p>
@@ -308,7 +354,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
             </div>
 
             {/* Impact feed */}
-            <div className="absolute top-3 left-3 hidden w-[min(280px,60%)] sm:block">
+            <div className="impact-feed absolute top-3 left-3 hidden w-[min(280px,60%)] sm:block">
               <button type="button" onClick={() => setFeedOpen((o) => !o)} className="mb-1 rounded-lg border border-white/10 bg-navy-950/85 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-gold-300 backdrop-blur">
                 ⚡ Decision impact {feedOpen ? "▾" : "▸"}
               </button>
@@ -333,7 +379,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
 
             {/* Latest receipt */}
             {lastReceipt && (
-              <div className="absolute right-3 bottom-3 hidden w-44 rotate-1 rounded bg-white p-2 text-[10px] text-slate-900 shadow-xl sm:block" style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
+              <div className="latest-receipt absolute right-3 bottom-3 hidden w-44 rotate-1 rounded bg-white p-2 text-[10px] text-slate-900 shadow-xl sm:block" style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}>
                 <p className="text-center text-[11px] font-black tracking-widest">RECEIPT</p>
                 <p className="text-center text-slate-500">{lastReceipt.receiptNo}</p>
                 <p className="mt-1">Customer: {lastReceipt.customerName}</p>
@@ -360,7 +406,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
 
             {/* Banners */}
             {snap.status === "prep" && (
-              <div className="relative z-10 mx-auto mt-2 w-[calc(100%-0.5rem)] rounded-xl border border-gold-400/50 bg-navy-950/90 px-3 py-2 text-center shadow-lg backdrop-blur sm:absolute sm:top-3 sm:left-1/2 sm:mx-0 sm:mt-0 sm:w-[min(520px,90%)] sm:-translate-x-1/2 sm:px-4">
+              <div className="prep-banner relative z-10 mx-auto mt-2 w-[calc(100%-0.5rem)] rounded-xl border border-gold-400/50 bg-navy-950/90 px-3 py-2 text-center shadow-lg backdrop-blur sm:absolute sm:top-3 sm:left-1/2 sm:mx-0 sm:mt-0 sm:w-[min(520px,90%)] sm:-translate-x-1/2 sm:px-4">
                 <p className="text-xs font-black uppercase tracking-wider text-gold-300">🛠 Prep time — the doors are still closed</p>
                 <p className="mt-0.5 text-[11px] text-slate-200">
                   Buyer: stock the shelves · Seller: set prices · Cashier: consider staff. Then open the store to start the {snap.scenario.shiftSeconds}s shift.
@@ -371,7 +417,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
               </div>
             )}
             {snap.status === "summary" && reviewedDay === snap.day && (
-              <div className="relative z-10 mx-auto mt-2 w-[calc(100%-0.5rem)] rounded-xl border border-gold-400/50 bg-navy-950/90 px-3 py-2 text-center shadow-lg backdrop-blur sm:absolute sm:top-3 sm:left-1/2 sm:mx-0 sm:mt-0 sm:w-[min(520px,90%)] sm:-translate-x-1/2 sm:px-4">
+              <div className="prep-banner relative z-10 mx-auto mt-2 w-[calc(100%-0.5rem)] rounded-xl border border-gold-400/50 bg-navy-950/90 px-3 py-2 text-center shadow-lg backdrop-blur sm:absolute sm:top-3 sm:left-1/2 sm:mx-0 sm:mt-0 sm:w-[min(520px,90%)] sm:-translate-x-1/2 sm:px-4">
                 <p className="text-xs font-black uppercase tracking-wider text-gold-300">🌙 Day {snap.day} closed — preparing for Day {snap.day + 1}</p>
                 <p className="mt-0.5 text-[11px] text-slate-200">Restock, reprice and adjust staff now. Customers only arrive once the doors open.</p>
                 <div className="mt-2 flex justify-center gap-2">
@@ -411,7 +457,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
           </div>
 
           {/* Action bar */}
-          <div className="panel grid grid-cols-2 items-stretch gap-2 p-2 sm:flex sm:flex-wrap sm:items-center">
+          <div className="game-action-bar panel grid grid-cols-2 items-stretch gap-2 p-2 sm:flex sm:flex-wrap sm:items-center">
             <button type="button" className="btn btn-blue w-full sm:w-auto" onClick={() => setRole("buyer")}>
               🛒 Restock
             </button>
@@ -439,7 +485,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
           </div>
         </section>
 
-        <aside className="panel scrollbar-thin min-w-0 space-y-4 p-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-y-auto">
+        <aside className="game-sidebar panel scrollbar-thin min-w-0 space-y-4 p-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-y-auto">
           <div>
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/30 p-1">
               {(["buyer", "seller", "cashier"] as Role[]).map((r) => {
@@ -450,10 +496,11 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
                     key={r}
                     type="button"
                     onClick={() => setRole(r)}
-                    className={`truncate rounded-lg px-1 py-1.5 text-[10px] font-black uppercase tracking-wider transition sm:px-2 sm:text-xs ${active ? "text-navy-950" : "text-slate-300 hover:bg-white/10"}`}
+                    aria-label={`Switch to ${meta.label}`}
+                    className={`role-tab truncate rounded-lg px-1 py-1.5 text-[10px] font-black uppercase tracking-wider transition sm:px-2 sm:text-xs ${active ? "text-navy-950" : "text-slate-300 hover:bg-white/10"}`}
                     style={active ? { background: meta.color } : undefined}
                   >
-                    {meta.emoji} {meta.label}
+                    <span aria-hidden>{meta.emoji}</span> <span className="role-tab-label">{meta.label}</span>
                   </button>
                 );
               })}
