@@ -155,18 +155,29 @@ export function BuyerPanel({ snap, busy, act }: PanelProps) {
             </button>
           </div>
         </div>
-        <button
-          type="button"
-          className={`btn mt-2 w-full py-1.5 text-xs ${autoRestockEnabled ? "btn-green" : "btn-gold"}`}
-          onClick={toggleAutoRestocking}
-          disabled={busy || snap.status === "finished"}
-          title={`Turn automatic restocking ${autoRestockEnabled ? "off" : "on"}`}
-        >
-          🤖 Automate restocking · {autoRestockEnabled ? "ON" : "OFF"}
-        </button>
-        <p className="mt-1 text-[10px] leading-snug text-slate-400">
-          Click once to keep it {autoRestockEnabled ? "running" : "active"}. While ON, products at {AUTO_RESTOCK_TRIGGER} units or fewer automatically reorder toward {AUTO_RESTOCK_TARGET} units, or as much as cash allows. Shared with the whole co-op team.
-        </p>
+        <div className="mt-2 rounded-xl bg-black/25 p-2 ring-1 ring-white/10">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-black text-white">🤖 Auto-restocking</p>
+            <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${autoRestockEnabled ? "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/40" : "bg-rose-500/25 text-rose-200 ring-1 ring-rose-400/40"}`}>
+              {autoRestockEnabled ? "ACTIVE" : "OFF"}
+            </span>
+          </div>
+          <p className="mt-1 text-[10px] font-bold text-slate-300">
+            {autoRestockEnabled ? "Automation is running — no more clicks needed." : "Automation is NOT running yet."}
+          </p>
+          <button
+            type="button"
+            className={`btn mt-2 w-full py-1.5 text-xs ${autoRestockEnabled ? "btn-red" : "btn-green"}`}
+            onClick={toggleAutoRestocking}
+            disabled={busy || snap.status === "finished"}
+            title={`Turn automatic restocking ${autoRestockEnabled ? "off" : "on"}`}
+          >
+            {autoRestockEnabled ? "Turn OFF automation" : "Turn ON automation"}
+          </button>
+          <p className="mt-1 text-[10px] leading-snug text-slate-400">
+            While ACTIVE, products at {AUTO_RESTOCK_TRIGGER} units or fewer automatically reorder toward {AUTO_RESTOCK_TARGET} units, or as much as cash allows. Shared with the whole co-op team.
+          </p>
+        </div>
         <ul className="mt-2 space-y-1.5">
           {lines.map(({ p, qty, room, unit, sub }) => (
             <li key={p.id} className="rounded-lg bg-white/5 px-2.5 py-2">
