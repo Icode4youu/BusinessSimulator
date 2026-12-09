@@ -221,6 +221,34 @@ function Box({
   );
 }
 
+function FixtureLabel({ f, label, color = "#0f172a" }: { f: Fixture; label: string; color?: string }) {
+  const width = f.front === "x" ? f.d : f.w;
+  const transform = f.front === "x" ? faceX(f.x, f.y, f.w, f.d, f.h) : faceY(f.x, f.y, f.d, f.h);
+  const plateH = f.h < 1.1 ? 0.27 : 0.34;
+  const plateY = f.h - plateH - 0.04;
+  const fontSize = f.h < 1.1 ? 0.15 : 0.19;
+  return (
+    <g transform={transform}>
+      <rect x={0.06} y={plateY} width={width - 0.12} height={plateH} rx={0.04} fill={color} opacity={0.92} />
+      <text
+        x={width / 2}
+        y={plateY + plateH * 0.68}
+        textAnchor="middle"
+        fontSize={fontSize}
+        fontWeight={900}
+        fill="#f8fafc"
+        stroke="rgba(15,23,42,0.55)"
+        strokeWidth={0.018}
+        paintOrder="stroke"
+        textLength={width - 0.18}
+        lengthAdjust="spacingAndGlyphs"
+      >
+        {label.slice(0, 18).toUpperCase()}
+      </text>
+    </g>
+  );
+}
+
 function ShelfItems({
   f,
   fill,
@@ -832,6 +860,12 @@ export default function StoreScene({
         </g>
       );
     }
+    node = (
+      <g>
+        {node}
+        <FixtureLabel f={f} label={p.name} color={p.dark} />
+      </g>
+    );
     entities.push({ depth, key: f.id, node });
   }
 
