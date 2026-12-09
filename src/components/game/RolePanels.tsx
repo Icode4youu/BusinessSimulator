@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AISLE_COST, MAX_AISLES, MAX_STAFF, PRODUCTS, STAFF_WAGE, STRATEGY_LABEL, STRATEGY_MULT } from "@/lib/game/catalog";
+import { AISLE_COST, DEFAULT_AISLE_NAMES, MAX_AISLES, MAX_STAFF, PRODUCTS, STAFF_WAGE, STRATEGY_LABEL, STRATEGY_MULT } from "@/lib/game/catalog";
 import { strategyPrices } from "@/lib/game/engine";
 import { peso, pct } from "@/lib/game/format";
 import { previewPricing } from "@/lib/game/preview";
@@ -28,7 +28,12 @@ function StockBar({ value, max }: { value: number; max: number }) {
 
 export function BuyerPanel({ snap, busy, act }: PanelProps) {
   const [cart, setCart] = useState<Record<ProductId, number>>({ drinks: 0, snacks: 0, pantry: 0, produce: 0, dairy: 0, bakery: 0 });
+  const [aisleName, setAisleName] = useState("");
   const cap = snap.capacityPerProduct;
+  const nextAisleIndex = snap.aisles - 1;
+  const suggestedAisleName = DEFAULT_AISLE_NAMES[nextAisleIndex] ?? `Aisle ${snap.aisles + 1}`;
+  const shelfName = aisleName.trim() || suggestedAisleName;
+  const openedAisleNames = (snap.state.aisleNames ?? []).filter(Boolean);
 
   const lines = PRODUCTS.map((p) => {
     const room = Math.max(0, cap - snap.state.stock[p.id]);
@@ -57,6 +62,11 @@ export function BuyerPanel({ snap, busy, act }: PanelProps) {
     if (effect) setCart({ drinks: 0, snacks: 0, pantry: 0, produce: 0, dairy: 0, bakery: 0 });
   }
 
+  async function expandAisle() {
+    const effect = await act("expand_aisles", { aisleName: shelfName });
+    if (effect) setAisleName("");
+  }
+
   return (
     <div className="space-y-3">
       <div className="rounded-xl bg-black/25 p-3">
@@ -78,6 +88,50 @@ export function BuyerPanel({ snap, busy, act }: PanelProps) {
           <p>
             Capital in stock: <span className={`font-bold ${capitalInStock > 70 ? "text-amber-300" : "text-white"}`}>{capitalInStock}%</span>
           </p>
+        </div>
+      </div>
+
+      <div className="rounded-xl bg-black/25 p-3">
+        <p className="panel-title">Capital investments</p>
+        <div className="mt-2 space-y-2">
+          <div className="text-[11px] text-slate-300">
+            <p className="font-bold text-white">Expand aisles ({snap.aisles}/{MAX_AISLES})</p>
+            <p>+20 shelf capacity per product, +10% foot traffic.</p>
+          </div>
+          {canExpand && (
+            <>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Shelf/product label
+                <input
+                  className="input mt-1 w-full py-1.5 text-xs normal-case tracking-normal"
+                  value={aisleName}
+                  onChange={(e) => setAisleName(e.target.value)}
+                  placeholder={suggestedAisleName}
+                  maxLength={18}
+                  list="aisle-name-suggestions"
+                  disabled={snap.status === "finished"}
+                  aria-label="New aisle shelf or product label"
+                />
+              </label>
+              <datalist id="aisle-name-suggestions">
+                {Array.from(new Set([...DEFAULT_AISLE_NAMES, ...PRODUCTS.map((p) => p.name)])).map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+            </>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 flex-1 text-[10px] leading-snug text-slate-400">
+              {canExpand
+                ? `"${shelfName}" will appear on the new aisle. The capacity bonus still applies to every product.`
+                : openedAisleNames.length
+                  ? `Shelves: ${openedAisleNames.join(" · ")}`
+                  : "Maximum store size reached."}
+            </p>
+            <button type="button" className="btn btn-green shrink-0 px-3 py-1.5 text-xs" onClick={expandAisle} disabled={busy || !canExpand || snap.cash < AISLE_COST || snap.status === "finished"}>
+              {canExpand ? `Build ${peso(AISLE_COST)}` : "Max size"}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -143,19 +197,6 @@ export function BuyerPanel({ snap, busy, act }: PanelProps) {
           🛒 Buy supplies: {peso(total)}
         </button>
         {total > snap.cash && <p className="mt-1 text-center text-[11px] text-rose-300">Over budget by {peso(total - snap.cash)} — trim the cart.</p>}
-      </div>
-
-      <div className="rounded-xl bg-black/25 p-3">
-        <p className="panel-title">Capital investments</p>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="text-[11px] text-slate-300">
-            <p className="font-bold text-white">Expand aisles ({snap.aisles}/{MAX_AISLES})</p>
-            <p>+20 shelf capacity per product, +10% foot traffic.</p>
-          </div>
-          <button type="button" className="btn btn-green px-3 py-1.5 text-xs" onClick={() => act("expand_aisles")} disabled={busy || !canExpand || snap.cash < AISLE_COST || snap.status === "finished"}>
-            {canExpand ? `Build ${peso(AISLE_COST)}` : "Max size"}
-          </button>
-        </div>
       </div>
     </div>
   );

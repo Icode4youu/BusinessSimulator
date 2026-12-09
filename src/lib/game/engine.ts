@@ -4,6 +4,7 @@ import {
   BASE_CAPACITY,
   CAPACITY_PER_AISLE,
   CUSTOMER_NAMES,
+  DEFAULT_AISLE_NAMES,
   EVENT_BY_KEY,
   MAX_AISLES,
   MAX_CUSTOMERS,
@@ -163,6 +164,7 @@ export function buildInitialDraft(scenario: ScenarioDef): GameDraft {
       avgCost: stockMap((id) => PRODUCT_BY_ID[id].baseCost),
       prices: strategyPrices("standard"),
       customers: [],
+      aisleNames: [],
       ticksProcessed: 0,
       nextCustomerId: 1,
       receiptCounter: 0,
@@ -633,20 +635,29 @@ export function doDismissStaff(d: GameDraft, playerName: string): ActionOutcome 
   };
 }
 
-export function doExpandAisles(d: GameDraft, playerName: string): ActionOutcome {
+export function doExpandAisles(d: GameDraft, playerName: string, aisleName?: string): ActionOutcome {
   assertNotFinished(d);
   if (d.aisles >= MAX_AISLES) throw new GameError("Your store is already at maximum size.");
   if (d.cash < AISLE_COST) throw new GameError(`Expanding costs ${peso(AISLE_COST)} but you only have ${peso(d.cash)}.`);
   const before = forecastArrivalsPerShift(d);
+  const aisleIndex = d.aisles - 1;
+  const customName = (aisleName ?? "").replace(/\s+/g, " ").trim().slice(0, 18);
+  const shelfName = customName || DEFAULT_AISLE_NAMES[aisleIndex] || `Aisle ${d.aisles + 1}`;
+  const aisleNames = Array.from(
+    { length: aisleIndex + 1 },
+    (_, i) => d.state.aisleNames?.[i] || DEFAULT_AISLE_NAMES[i] || `Aisle ${i + 2}`,
+  );
+  aisleNames[aisleIndex] = shelfName;
+  d.state.aisleNames = aisleNames;
   d.cash -= AISLE_COST;
   d.totalOpex += AISLE_COST;
   d.state.day.opex += AISLE_COST;
   d.aisles++;
-  ledger(d, "upgrade", "buyer", `${playerName} expanded the aisles (${peso(AISLE_COST)})`, -AISLE_COST, 0);
-  chat(d, `🏗️ New aisle opened! Shelf capacity is now ${capacityPerProduct(d)} per product.`);
+  ledger(d, "upgrade", "buyer", `${playerName} opened the ${shelfName} aisle (${peso(AISLE_COST)})`, -AISLE_COST, 0);
+  chat(d, `🏗️ New ${shelfName} aisle opened! Shelf capacity is now ${capacityPerProduct(d)} per product.`);
   return {
-    title: `Aisles expanded — ${peso(AISLE_COST)}`,
-    detail: `Shelf capacity +${CAPACITY_PER_AISLE} per product (now ${capacityPerProduct(d)}). A bigger store draws more shoppers.`,
+    title: `${shelfName} aisle opened — ${peso(AISLE_COST)}`,
+    detail: `"${shelfName}" now labels the new shelf. Capacity still increases by ${CAPACITY_PER_AISLE} per product (now ${capacityPerProduct(d)}), and the bigger store draws more shoppers.`,
     forecast: `Expected shoppers per shift: ${before} → ${forecastArrivalsPerShift(d)}.`,
   };
 }

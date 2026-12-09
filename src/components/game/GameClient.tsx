@@ -151,6 +151,16 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
     [setStoredRole],
   );
 
+  const focusRolePanel = useCallback(
+    (r: Role) => {
+      setRole(r);
+      window.setTimeout(() => {
+        document.getElementById("game-role-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 30);
+    },
+    [setRole],
+  );
+
   const updateName = (n: string) => {
     const clean = n.slice(0, 24);
     setStoredName(clean);
@@ -458,13 +468,13 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
 
           {/* Action bar */}
           <div className="game-action-bar panel grid grid-cols-2 items-stretch gap-2 p-2 sm:flex sm:flex-wrap sm:items-center">
-            <button type="button" className="btn btn-blue w-full sm:w-auto" onClick={() => setRole("buyer")}>
+            <button type="button" className="btn btn-blue w-full sm:w-auto" onClick={() => focusRolePanel("buyer")}>
               🛒 Restock
             </button>
-            <button type="button" className="btn btn-orange w-full sm:w-auto" onClick={() => setRole("seller")}>
+            <button type="button" className="btn btn-orange w-full sm:w-auto" onClick={() => focusRolePanel("seller")}>
               🏷️ Set price ({STRATEGY_LABEL[snap.pricingStrategy]})
             </button>
-            <button type="button" className="btn btn-green w-full sm:w-auto" onClick={() => void act("expand_aisles")} disabled={busy || snap.aisles >= 3 || snap.cash < AISLE_COST || snap.status === "finished"}>
+            <button type="button" className="btn btn-green w-full sm:w-auto" onClick={() => focusRolePanel("buyer")} disabled={snap.aisles >= 3 || snap.cash < AISLE_COST || snap.status === "finished"}>
               🏗️ Expand aisles ({peso(AISLE_COST)})
             </button>
             <button type="button" className="btn btn-green w-full sm:w-auto" onClick={() => void act("hire_staff")} disabled={busy || snap.staff >= 3 || snap.cash < STAFF_WAGE || snap.status === "finished"}>
@@ -485,7 +495,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
           </div>
         </section>
 
-        <aside className="game-sidebar panel scrollbar-thin min-w-0 space-y-4 p-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-y-auto">
+        <aside id="game-role-panel" className="game-sidebar panel scrollbar-thin min-w-0 space-y-4 p-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-y-auto">
           <div>
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/30 p-1">
               {(["buyer", "seller", "cashier"] as Role[]).map((r) => {

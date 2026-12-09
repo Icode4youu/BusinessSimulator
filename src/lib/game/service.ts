@@ -341,7 +341,7 @@ export async function applyAction(id: string, req: ActionRequest): Promise<Actio
         outcome = doDismissStaff(d, playerName);
         break;
       case "expand_aisles":
-        outcome = doExpandAisles(d, playerName);
+        outcome = doExpandAisles(d, playerName, req.aisleName);
         break;
       case "end_day":
         outcome = doEndDay(d, playerName);

@@ -106,6 +106,7 @@ export interface SessionState {
   avgCost: StockMap;
   prices: StockMap;
   customers: Customer[];
+  aisleNames?: string[];
   ticksProcessed: number;
   nextCustomerId: number;
   receiptCounter: number;
@@ -264,6 +265,7 @@ export interface ActionRequest {
   cart?: Partial<StockMap>;
   prices?: Partial<StockMap>;
   strategy?: PricingStrategy;
+  aisleName?: string;
 }
 
 export interface ActionResponse {

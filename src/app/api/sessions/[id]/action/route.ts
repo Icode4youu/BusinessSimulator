@@ -31,6 +31,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       cart: body.cart,
       prices: body.prices,
       strategy: body.strategy,
+      aisleName: typeof body.aisleName === "string" ? body.aisleName : undefined,
     });
     return Response.json(result);
   } catch (err) {

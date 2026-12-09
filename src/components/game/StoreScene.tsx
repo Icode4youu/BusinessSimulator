@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useState, type CSSProperties } from "react";
-import { PRODUCT_BY_ID } from "@/lib/game/catalog";
+import { DEFAULT_AISLE_NAMES, PRODUCT_BY_ID } from "@/lib/game/catalog";
 import { peso } from "@/lib/game/format";
 import type { Customer, ProductId, Snapshot } from "@/lib/game/types";
 
@@ -760,6 +760,7 @@ export default function StoreScene({
   onCounterClick?: () => void;
 }) {
   const { state, capacityPerProduct, staff, aisles } = snap;
+  const customAisleNames = state.aisleNames ?? [];
   const doorPx = useMemo(() => iso(DOOR.x, DOOR.y, 0), []);
 
   const queued = state.customers.filter((c) => c.state === "queued");
@@ -874,15 +875,18 @@ export default function StoreScene({
                 ))}
               </g>
             ))}
+            <rect x={0.06} y={a.h - 0.43} width={a.w - 0.12} height={0.34} rx={0.04} fill="#0f172a" opacity={0.9} />
             <text
               x={a.w / 2}
-              y={a.h - 0.08}
+              y={a.h - 0.16}
               textAnchor="middle"
-              fontSize={0.18}
-              fontWeight={800}
-              fill="#334155"
+              fontSize={0.2}
+              fontWeight={900}
+              fill="#f8fafc"
+              textLength={a.w - 0.18}
+              lengthAdjust="spacingAndGlyphs"
             >
-              {a.label}
+              {(customAisleNames[i] || DEFAULT_AISLE_NAMES[i] || a.label).slice(0, 18).toUpperCase()}
             </text>
           </g>
         </g>
