@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#163263"/>
+      <stop offset="0.48" stop-color="#0a1730"/>
+      <stop offset="1" stop-color="#070f22"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fcd34d"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#bae6fd"/>
+      <stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+    <radialGradient id="blueGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#3b82f6" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="goldGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fbbf24" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <circle cx="1420" cy="90" r="390" fill="url(#goldGlow)"/>
+  <circle cx="290" cy="820" r="430" fill="url(#blueGlow)"/>
+  <circle cx="1040" cy="430" r="440" fill="url(#blueGlow)" opacity="0.55"/>
+  <path d="M0 705 C270 595 480 790 760 675 C1040 560 1280 670 1600 520 L1600 900 L0 900 Z" fill="#020617" opacity="0.5"/>
+
+  <g opacity="0.32">
+    <rect x="112" y="270" width="250" height="24" rx="12" fill="#60a5fa"/>
+    <rect x="130" y="220" width="38" height="50" rx="8" fill="#fbbf24"/>
+    <rect x="180" y="205" width="42" height="65" rx="8" fill="#38bdf8"/>
+    <rect x="235" y="230" width="38" height="40" rx="8" fill="#fb923c"/>
+    <rect x="287" y="198" width="44" height="72" rx="8" fill="#4ade80"/>
+    <rect x="128" y="390" width="300" height="24" rx="12" fill="#60a5fa"/>
+    <rect x="150" y="340" width="40" height="50" rx="8" fill="#fb923c"/>
+    <rect x="205" y="322" width="42" height="68" rx="8" fill="#fbbf24"/>
+    <rect x="262" y="345" width="38" height="45" rx="8" fill="#38bdf8"/>
+    <rect x="316" y="328" width="44" height="62" rx="8" fill="#f87171"/>
+  </g>
+
+  <g transform="translate(850 155) scale(1.35)">
+    <ellipse cx="178" cy="480" rx="230" ry="42" fill="#020617" opacity="0.58"/>
+    <rect x="24" y="138" width="312" height="300" rx="24" fill="#e2e8f0"/>
+    <rect x="55" y="190" width="122" height="165" rx="14" fill="url(#glass)"/>
+    <path d="M70 205h92M70 240h92M70 275h92" stroke="#0f2347" stroke-opacity="0.2" stroke-width="7" stroke-linecap="round"/>
+    <rect x="206" y="190" width="92" height="248" rx="14" fill="#163263"/>
+    <rect x="219" y="207" width="66" height="120" rx="9" fill="#60a5fa" opacity="0.86"/>
+    <circle cx="281" cy="380" r="7" fill="#fcd34d"/>
+
+    <path d="M0 132h360l-35-86H35z" fill="url(#gold)"/>
+    <path d="M35 46h290l15 34H20z" fill="#fff7ed" opacity="0.3"/>
+    <path d="M0 132c0 35 30 55 60 55s60-20 60-55z" fill="#f59e0b"/>
+    <path d="M120 132c0 35 30 55 60 55s60-20 60-55z" fill="#f59e0b"/>
+    <path d="M240 132c0 35 30 55 60 55s60-20 60-55z" fill="#f59e0b"/>
+    <path d="M60 132c0 35 30 55 60 55s60-20 60-55z" fill="#fcd34d"/>
+    <path d="M180 132c0 35 30 55 60 55s60-20 60-55z" fill="#fcd34d"/>
+    <path d="M300 132c0 35 30 55 60 55s60-20 60-55z" fill="#fcd34d"/>
+    <rect x="10" y="418" width="340" height="28" rx="14" fill="#f59e0b"/>
+  </g>
+
+  <g opacity="0.75">
+    <circle cx="800" cy="220" r="8" fill="#fcd34d"/>
+    <circle cx="1290" cy="610" r="7" fill="#60a5fa"/>
+    <circle cx="760" cy="610" r="5" fill="#fb923c"/>
+    <circle cx="1390" cy="310" r="5" fill="#4ade80"/>
+    <path d="M735 320h90" stroke="#60a5fa" stroke-opacity="0.32" stroke-width="5" stroke-linecap="round"/>
+    <path d="M1320 190h120" stroke="#fbbf24" stroke-opacity="0.28" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</svg>

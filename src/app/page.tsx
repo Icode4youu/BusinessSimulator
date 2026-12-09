@@ -19,15 +19,15 @@ export default async function HomePage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <section className="relative overflow-hidden rounded-3xl border border-blue-400/20 shadow-[0_30px_80px_rgba(2,6,23,0.6)]">
+      <section className="landing-hero relative overflow-hidden rounded-3xl border border-blue-400/20 shadow-[0_30px_80px_rgba(2,6,23,0.6)]">
         <div
-          className="absolute inset-0 bg-cover bg-center"
+          className="hero-image absolute inset-0 bg-cover bg-center"
           style={{ backgroundImage: "url(/images/hero-store.jpg)" }}
           aria-hidden
         />
         <div className="absolute inset-0 bg-gradient-to-r from-navy-950/95 via-navy-900/80 to-navy-900/30" aria-hidden />
         <div className="relative grid gap-8 p-8 sm:p-12 lg:grid-cols-[1.1fr_0.9fr]">
-          <div>
+          <div className="landing-reveal" style={{ animationDelay: "120ms" }}>
             <span className="inline-flex items-center gap-2 rounded-full border border-gold-400/40 bg-gold-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-gold-300">
               2.5D Business Simulator · Co-op Mode
             </span>
@@ -63,7 +63,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section id="roles" className="mt-10">
+      <section id="roles" className="landing-reveal mt-10" style={{ animationDelay: "180ms" }}>
         <h2 className="text-xl font-black uppercase tracking-wider text-white">Clear roles, one shared store</h2>
         <p className="mt-1 text-sm text-slate-400">
           Teammates join with a code and coordinate in the built-in chatbox. Playing solo? Switch roles with one click.
@@ -72,7 +72,7 @@ export default async function HomePage() {
           {(Object.keys(ROLE_META) as (keyof typeof ROLE_META)[]).map((key) => {
             const meta = ROLE_META[key];
             return (
-              <div key={key} className="panel p-5" style={{ borderColor: `${meta.color}55` }}>
+              <div key={key} className="panel landing-card p-5" style={{ borderColor: `${meta.color}55` }}>
                 <div className="flex items-center gap-3">
                   <span className="grid h-11 w-11 place-items-center rounded-xl text-2xl" style={{ background: `${meta.color}22` }}>
                     {meta.emoji}
@@ -98,15 +98,15 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section id="start" className="mt-10 scroll-mt-6">
+      <section id="start" className="landing-reveal mt-10 scroll-mt-6" style={{ animationDelay: "240ms" }}>
         <h2 className="text-xl font-black uppercase tracking-wider text-white">Start a simulation</h2>
         <div className="mt-4">
           <NewGameForm scenarios={SCENARIOS} />
         </div>
       </section>
 
-      <section className="mt-10 grid gap-6 lg:grid-cols-2">
-        <div className="panel p-5">
+      <section className="landing-reveal mt-10 grid gap-6 lg:grid-cols-2" style={{ animationDelay: "300ms" }}>
+        <div className="panel landing-card p-5">
           <h2 className="panel-title">🏆 Leaderboard · best runs</h2>
           {leaderboard.length === 0 ? (
             <p className="mt-3 text-sm text-slate-400">No finished runs yet. Complete a scenario to claim the top spot.</p>
@@ -147,7 +147,7 @@ export default async function HomePage() {
           )}
         </div>
 
-        <div className="panel p-5">
+        <div className="panel landing-card p-5">
           <h2 className="panel-title">🕒 Recent stores · resume or spectate</h2>
           {recent.length === 0 ? (
             <p className="mt-3 text-sm text-slate-400">No stores yet. Yours will appear here.</p>

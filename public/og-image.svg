@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#163263"/>
+      <stop offset="0.52" stop-color="#0a1730"/>
+      <stop offset="1" stop-color="#070f22"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fcd34d"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#bae6fd"/>
+      <stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+    <radialGradient id="blueGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#3b82f6" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="goldGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fbbf24" stop-opacity="0.36"/>
+      <stop offset="1" stop-color="#fbbf24" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1070" cy="70" r="270" fill="url(#goldGlow)"/>
+  <circle cx="230" cy="590" r="310" fill="url(#blueGlow)"/>
+  <path d="M0 510 C250 420 390 590 620 495 C850 400 1010 480 1200 385 L1200 630 L0 630 Z" fill="#050a18" opacity="0.45"/>
+
+  <g transform="translate(72 76)">
+    <rect x="0" y="0" width="410" height="42" rx="21" fill="#fbbf24" opacity="0.13" stroke="#fbbf24" stroke-opacity="0.48"/>
+    <text x="205" y="28" text-anchor="middle" fill="#fcd34d" font-family="DejaVu Sans, Arial, sans-serif" font-size="17" font-weight="700" letter-spacing="3">2.5D BUSINESS SIMULATOR</text>
+
+    <text x="0" y="104" fill="#ffffff" font-family="DejaVu Sans, Arial, sans-serif" font-size="61" font-weight="900" letter-spacing="-2">Supermarket</text>
+    <text x="0" y="170" fill="#ffffff" font-family="DejaVu Sans, Arial, sans-serif" font-size="61" font-weight="900" letter-spacing="-2">Tycoon:</text>
+    <text x="0" y="235" fill="#fbbf24" font-family="DejaVu Sans, Arial, sans-serif" font-size="54" font-weight="900" letter-spacing="-2">Run a Mini-Store,</text>
+    <text x="0" y="296" fill="#fb923c" font-family="DejaVu Sans, Arial, sans-serif" font-size="54" font-weight="900" letter-spacing="-2">Risk-Free.</text>
+
+    <text x="0" y="354" fill="#cbd5e1" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="400">Price products, manage inventory,</text>
+    <text x="0" y="389" fill="#cbd5e1" font-family="DejaVu Sans, Arial, sans-serif" font-size="25" font-weight="400">serve customers, and grow profit.</text>
+
+    <g transform="translate(0 432)">
+      <rect width="170" height="52" rx="12" fill="url(#gold)"/>
+      <text x="85" y="34" text-anchor="middle" fill="#451a03" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="900">PLAY NOW</text>
+      <rect x="188" width="178" height="52" rx="12" fill="#2563eb"/>
+      <text x="277" y="34" text-anchor="middle" fill="#ffffff" font-family="DejaVu Sans, Arial, sans-serif" font-size="19" font-weight="900">CO-OP MODE</text>
+    </g>
+  </g>
+
+  <g transform="translate(757 132)">
+    <ellipse cx="178" cy="380" rx="210" ry="38" fill="#020617" opacity="0.52"/>
+    <rect x="24" y="138" width="312" height="230" rx="22" fill="#e2e8f0"/>
+    <rect x="55" y="176" width="122" height="132" rx="12" fill="url(#glass)"/>
+    <rect x="206" y="176" width="92" height="192" rx="12" fill="#163263"/>
+    <rect x="219" y="190" width="66" height="92" rx="8" fill="#60a5fa" opacity="0.86"/>
+    <circle cx="281" cy="302" r="6" fill="#fcd34d"/>
+
+    <path d="M0 132h360l-35-86H35z" fill="url(#gold)"/>
+    <path d="M35 46h290l15 34H20z" fill="#fff7ed" opacity="0.3"/>
+    <path d="M0 132c0 35 30 55 60 55s60-20 60-55z" fill="#f59e0b"/>
+    <path d="M120 132c0 35 30 55 60 55s60-20 60-55z" fill="#f59e0b"/>
+    <path d="M60 132c0 35 30 55 60 55s60-20 60-55z" fill="#fcd34d"/>
+    <path d="M180 132c0 35 30 55 60 55s60-20 60-55z" fill="#fcd34d"/>
+    <path d="M240 132c0 35 30 55 60 55s60-20 60-55z" fill="#f59e0b"/>
+    <path d="M300 132c0 35 30 55 60 55s60-20 60-55z" fill="#fcd34d"/>
+    <rect x="10" y="350" width="340" height="24" rx="12" fill="#f59e0b"/>
+
+    <g font-family="DejaVu Sans, Arial, sans-serif" font-size="15" font-weight="900">
+      <rect x="-54" y="75" width="132" height="36" rx="18" fill="#0f2347" stroke="#60a5fa" stroke-opacity="0.45"/>
+      <text x="12" y="99" text-anchor="middle" fill="#93c5fd">PRICING</text>
+      <rect x="242" y="15" width="152" height="36" rx="18" fill="#0f2347" stroke="#fbbf24" stroke-opacity="0.45"/>
+      <text x="318" y="39" text-anchor="middle" fill="#fcd34d">INVENTORY</text>
+      <rect x="258" y="398" width="118" height="36" rx="18" fill="#0f2347" stroke="#4ade80" stroke-opacity="0.45"/>
+      <text x="317" y="422" text-anchor="middle" fill="#86efac">PROFIT</text>
+    </g>
+  </g>
+</svg>
