@@ -95,7 +95,19 @@ export function DaySummaryModal({
   );
 }
 
-export function ResultsModal({ result, snap, scenarioTitle }: { result: GameResult; snap: Snapshot; scenarioTitle: string }) {
+export function ResultsModal({
+  result,
+  snap,
+  scenarioTitle,
+  busy,
+  onReplay,
+}: {
+  result: GameResult;
+  snap: Snapshot;
+  scenarioTitle: string;
+  busy: boolean;
+  onReplay: () => void;
+}) {
   return (
     <div className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-navy-950/85 p-3 backdrop-blur-sm sm:p-4">
       <div className="panel fade-in max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl overflow-y-auto p-4 text-center sm:p-6">
@@ -157,13 +169,17 @@ export function ResultsModal({ result, snap, scenarioTitle }: { result: GameResu
         </div>
 
         <div className="mt-5 flex flex-wrap justify-center gap-3">
-          <Link href="/#start" className="btn btn-gold px-5 py-2.5 text-sm">
-            ▶ Play another scenario
+          <button type="button" className="btn btn-gold px-5 py-2.5 text-sm" onClick={onReplay} disabled={busy} title="Start a fresh copy of this scenario with a new Day 1 timer">
+            ↻ Replay this scenario
+          </button>
+          <Link href="/#start" className="btn btn-ghost px-5 py-2.5 text-sm">
+            ▶ New scenario
           </Link>
           <Link href="/" className="btn btn-ghost px-5 py-2.5 text-sm">
             View leaderboard
           </Link>
         </div>
+        <p className="mt-2 text-[11px] text-slate-400">Replay creates a fresh copy with a new Day 1 timer. This completed run stays saved on the leaderboard.</p>
       </div>
     </div>
   );

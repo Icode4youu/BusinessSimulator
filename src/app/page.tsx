@@ -32,7 +32,7 @@ export default async function HomePage() {
               2.5D Business Simulator · Co-op Mode
             </span>
             <h1 className="mt-4 text-4xl font-black leading-[1.02] tracking-tight text-white drop-shadow sm:text-5xl lg:text-6xl">
-              Supermarket Tycoon:
+              MinSiBiz:
               <span className="block bg-gradient-to-r from-gold-300 to-orange-400 bg-clip-text text-transparent">
                 Run a Mini-Store, Risk-Free.
               </span>

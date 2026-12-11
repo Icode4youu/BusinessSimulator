@@ -28,7 +28,7 @@ export default function Hud({ snap, remainingMs }: { snap: Snapshot; remainingMs
         </Link>
         <div className="min-w-0">
           <p className="text-sm font-black uppercase leading-tight tracking-wide text-white">
-            Supermarket Tycoon
+            MinSiBiz
             <span className="ml-1 text-gold-300">· {snap.storeName}</span>
           </p>
           <p className="truncate text-[11px] text-slate-300">
@@ -36,6 +36,14 @@ export default function Hud({ snap, remainingMs }: { snap: Snapshot; remainingMs
             <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] tracking-widest text-gold-200">{snap.joinCode}</span>
           </p>
         </div>
+        <Link
+          href="/"
+          className="ml-auto shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-200 ring-1 ring-white/10 transition hover:bg-white/20"
+          aria-label="Quit to lobby"
+          title="Quit to lobby — your session is saved"
+        >
+          Quit
+        </Link>
       </div>
 
       <div className="panel flex min-w-0 flex-col items-center justify-center gap-1 px-3 py-2 text-center sm:px-4 md:col-span-2 lg:col-span-1">

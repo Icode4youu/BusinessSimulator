@@ -1,4 +1,4 @@
-const CACHE_NAME = "supermarket-tycoon-v1";
+const CACHE_NAME = "minsibiz-v2";
 const STATIC_EXTENSIONS = [".png", ".svg", ".webmanifest"];
 
 self.addEventListener("install", (event) => {

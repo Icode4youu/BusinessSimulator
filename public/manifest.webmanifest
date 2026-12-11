@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Supermarket Tycoon — Business Simulator",
-  "short_name": "Supermarket",
+  "name": "MinSiBiz — Mini-Store Business Simulator",
+  "short_name": "MinSiBiz",
   "description": "A 2.5D mini-store business simulator for learning pricing, inventory, expenses, and profit.",
   "start_url": "/",
   "scope": "/",

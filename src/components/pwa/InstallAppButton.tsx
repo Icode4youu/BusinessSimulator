@@ -71,7 +71,7 @@ export default function InstallAppButton() {
         <div className="fixed bottom-4 left-1/2 z-50 w-[min(430px,calc(100%-2rem))] -translate-x-1/2 rounded-2xl border border-blue-300/30 bg-navy-950/95 p-4 shadow-2xl backdrop-blur">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-black text-white">Install Supermarket Tycoon</p>
+              <p className="text-sm font-black text-white">Install MinSiBiz</p>
               {isIos() ? (
                 <p className="mt-1 text-xs leading-relaxed text-slate-300">
                   In Safari, tap <span className="font-bold text-blue-200">Share</span>, then choose <span className="font-bold text-blue-200">Add to Home Screen</span>. Open it from your home screen for the app-like landscape experience.

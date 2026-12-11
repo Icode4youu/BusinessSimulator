@@ -6,31 +6,31 @@ import "./globals.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.RENDER_EXTERNAL_URL || "https://businesssimulator-web.onrender.com";
 const description =
-  "A 2.5D mini-store business simulator. Run a supermarket as Buyer, Seller and Cashier across scenarios like Starting Capital, Supplier Price Hike, Peak Rush and Low Stock.";
+  "MinSiBiz is a 2.5D mini-store business simulator. Run a store as Buyer, Seller and Cashier across scenarios like Starting Capital, Supplier Price Hike, Peak Rush and Low Stock.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  applicationName: "Supermarket Tycoon",
-  title: "Supermarket Tycoon — Business Simulator",
+  applicationName: "MinSiBiz",
+  title: "MinSiBiz — Business Simulator",
   description,
   openGraph: {
-    title: "Supermarket Tycoon — Business Simulator",
+    title: "MinSiBiz — Business Simulator",
     description,
     url: "/",
-    siteName: "Supermarket Tycoon",
+    siteName: "MinSiBiz",
     type: "website",
     images: [
       {
         url: "/og-image.png",
         width: 1200,
         height: 630,
-        alt: "Supermarket Tycoon mini-store business simulator preview",
+        alt: "MinSiBiz mini-store business simulator preview",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Supermarket Tycoon — Business Simulator",
+    title: "MinSiBiz — Business Simulator",
     description,
     images: ["/og-image.png"],
   },
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Supermarket",
+    title: "MinSiBiz",
   },
 };
 

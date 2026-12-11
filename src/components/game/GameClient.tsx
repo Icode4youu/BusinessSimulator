@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import ChatBox from "@/components/game/ChatBox";
 import Hud from "@/components/game/Hud";
@@ -114,6 +115,7 @@ function RailButton({
 }
 
 export default function GameClient({ initial }: { initial: Snapshot }) {
+  const router = useRouter();
   const [snap, setSnap] = useState<Snapshot>(initial);
   const [storedRole, setStoredRole] = useLocalStorage("vsm-role", "buyer");
   const [storedName, setStoredName] = useLocalStorage("vsm-name", "");
@@ -251,6 +253,29 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
     },
     [initial.id, ingest, pushEffect, setRole],
   );
+
+  const replayScenario = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/sessions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storeName: initial.storeName, scenarioKey: initial.scenario.key }),
+      });
+      const data = (await res.json()) as { id?: string; error?: string };
+      if (!res.ok || !data.id) throw new Error(data.error || "Could not start a replay.");
+      router.push(`/play/${data.id}`);
+    } catch {
+      setError("Could not start a replay — please try again.");
+      setTimeout(() => setError(null), 4000);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }, [initial.scenario.key, initial.storeName, router]);
 
   const sendChat = useCallback(
     async (message: string) => {
@@ -544,7 +569,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
       {snap.status === "summary" && lastSummary && reviewedDay !== snap.day && (
         <DaySummaryModal summary={lastSummary} snap={snap} busy={busy} onStartDay={() => void act("start_day")} onDismiss={() => setReviewedDay(snap.day)} />
       )}
-      {snap.status === "finished" && snap.state.result && <ResultsModal result={snap.state.result} snap={snap} scenarioTitle={snap.scenario.title} />}
+      {snap.status === "finished" && snap.state.result && <ResultsModal result={snap.state.result} snap={snap} scenarioTitle={snap.scenario.title} busy={busy} onReplay={() => void replayScenario()} />}
     </div>
   );
 }
