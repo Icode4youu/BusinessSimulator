@@ -1,5 +1,6 @@
 import Link from "next/link";
 import NewGameForm from "@/components/lobby/NewGameForm";
+import ReplaySessionButton from "@/components/lobby/ReplaySessionButton";
 import InstallAppButton from "@/components/pwa/InstallAppButton";
 import { ROLE_META } from "@/lib/game/catalog";
 import { peso, timeAgo } from "@/lib/game/format";
@@ -148,7 +149,7 @@ export default async function HomePage() {
         </div>
 
         <div className="panel landing-card p-5">
-          <h2 className="panel-title">🕒 Recent stores · resume or spectate</h2>
+          <h2 className="panel-title">🕒 Recent stores · resume, spectate or replay</h2>
           {recent.length === 0 ? (
             <p className="mt-3 text-sm text-slate-400">No stores yet. Yours will appear here.</p>
           ) : (
@@ -173,6 +174,7 @@ export default async function HomePage() {
                       <span className="block font-bold text-emerald-300">{peso(s.cash)}</span>
                       <span className="text-slate-400">{s.satisfaction}% happy</span>
                     </span>
+                    {s.status === "finished" && <ReplaySessionButton storeName={s.storeName} scenarioKey={s.scenarioKey} />}
                     <Link href={`/play/${s.id}`} className="btn btn-blue px-3 py-1.5 text-xs">
                       {s.status === "finished" ? "View" : "Enter"}
                     </Link>
