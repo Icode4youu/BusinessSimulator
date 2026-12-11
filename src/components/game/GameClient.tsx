@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import ChatBox from "@/components/game/ChatBox";
 import Hud from "@/components/game/Hud";
 import { DaySummaryModal, ResultsModal } from "@/components/game/Modals";
@@ -20,6 +20,7 @@ const ROLE_FOR_ACTION: Record<ActionType, Role | null> = {
   checkout: "cashier",
   hire_staff: "cashier",
   dismiss_staff: "cashier",
+  close_store: null,
   end_day: null,
   start_day: null,
 };
@@ -126,7 +127,6 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
   const [toasts, setToasts] = useState<Effect[]>([]);
   const [log, setLog] = useState<Effect[]>([]);
   const [popups, setPopups] = useState<Popup[]>([]);
-  const [clock, setClock] = useState(() => ({ now: new Date(initial.serverNow).getTime(), offset: 0 }));
   const [feedOpen, setFeedOpen] = useState(true);
   const [reviewedDay, setReviewedDay] = useState<number | null>(null);
 
@@ -204,11 +204,6 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
       clearInterval(iv);
     };
   }, [initial.id, ingest]);
-
-  useEffect(() => {
-    const iv = setInterval(() => setClock({ now: Date.now(), offset: offsetRef.current }), 500);
-    return () => clearInterval(iv);
-  }, []);
 
   const pushEffect = useCallback((effect: Effect) => {
     setToasts((t) => [effect, ...t].slice(0, 3));
@@ -305,21 +300,20 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [act]);
 
-  const remainingMs = useMemo(() => {
-    if (!snap.shiftEndsAt) return 0;
-    return Math.max(0, new Date(snap.shiftEndsAt).getTime() - (clock.now + clock.offset));
-  }, [snap.shiftEndsAt, clock]);
-
   const queued = snap.state.customers.filter((c) => c.state === "queued").length;
   const totalStock = Object.values(snap.state.stock).reduce((a, b) => a + b, 0);
   const stockLevel = (totalStock / (snap.capacityPerProduct * 6)) * 100;
   const lastReceipt = snap.receipts[0];
   const lastSummary = snap.state.history[snap.state.history.length - 1];
-  const endDayLabel = snap.closing ? "🌙 End day" : "End day early";
+
+  function closeStore() {
+    if (snap.status !== "open" || snap.closing) return;
+    void act("close_store");
+  }
 
   function endDay() {
-    if (snap.status !== "open") return;
-    if (!snap.closing && remainingMs > 10000 && !window.confirm("There is still trading time left. End the day now?")) return;
+    if (snap.status !== "open" || !snap.closing) return;
+    if (snap.state.customers.length > 0 && !window.confirm(`There are still ${snap.state.customers.length} customer(s) inside. End the day now and take the unserved-customer penalty?`)) return;
     void act("end_day");
   }
 
@@ -327,7 +321,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
 
   return (
     <div className="game-shell mx-auto max-w-[1600px] space-y-3 p-2 sm:p-3">
-      <Hud snap={snap} remainingMs={remainingMs} />
+      <Hud snap={snap} />
 
       <div className="game-layout grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <section className="min-w-0 space-y-3">
@@ -353,7 +347,13 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
                 disabled={busy || snap.staff >= 3 || snap.cash < STAFF_WAGE || snap.status === "finished"}
               />
               {snap.status === "open" && (
-                <RailButton icon="🌙" label="End" tone={snap.closing ? "red" : "ghost"} onClick={endDay} disabled={busy} />
+                <RailButton
+                  icon={snap.closing ? "🌙" : "🔒"}
+                  label={snap.closing ? "End" : "Close"}
+                  tone={snap.closing ? "red" : "ghost"}
+                  onClick={snap.closing ? endDay : closeStore}
+                  disabled={busy}
+                />
               )}
             </div>
 
@@ -445,7 +445,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
               <div className="prep-banner relative z-10 mx-auto mt-2 w-[calc(100%-0.5rem)] rounded-xl border border-gold-400/50 bg-navy-950/90 px-3 py-2 text-center shadow-lg backdrop-blur sm:absolute sm:top-3 sm:left-1/2 sm:mx-0 sm:mt-0 sm:w-[min(520px,90%)] sm:-translate-x-1/2 sm:px-4">
                 <p className="text-xs font-black uppercase tracking-wider text-gold-300">🛠 Prep time — the doors are still closed</p>
                 <p className="mt-0.5 text-[11px] text-slate-200">
-                  Buyer: stock the shelves · Seller: set prices · Cashier: consider staff. Then open the store to start the {snap.scenario.shiftSeconds}s shift.
+                  Buyer: stock the shelves · Seller: set prices · Cashier: consider staff. Then open the store — your team decides when to close it.
                 </p>
                 <button type="button" className="btn btn-gold mt-2 px-4 py-1.5 text-xs" onClick={() => void act("start_day")} disabled={busy}>
                   🔔 Open the store (Day 1)
@@ -514,8 +514,13 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
                 {snap.status === "prep" ? "🔔 Open store" : `☀️ Open Day ${snap.day + 1}`}
               </button>
             ) : (
-              <button type="button" className={`btn col-span-2 w-full sm:col-span-1 sm:w-auto ${snap.closing ? "btn-red" : "btn-ghost"}`} onClick={endDay} disabled={busy || snap.status !== "open"}>
-                {endDayLabel}
+              <button
+                type="button"
+                className={`btn col-span-2 w-full sm:col-span-1 sm:w-auto ${snap.closing ? "btn-red" : "btn-ghost"}`}
+                onClick={snap.closing ? endDay : closeStore}
+                disabled={busy || snap.status !== "open"}
+              >
+                {snap.closing ? "🌙 End day" : "🔒 Close store"}
               </button>
             )}
           </div>

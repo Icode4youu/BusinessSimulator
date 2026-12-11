@@ -1,4 +1,4 @@
-import { avgMarginPct, forecastArrivalsPerShift, type GameDraft } from "./engine";
+import { avgMarginPct, forecastArrivalsPerMinute, type GameDraft } from "./engine";
 import type { Snapshot, StockMap } from "./types";
 
 /** Builds a lightweight draft from a snapshot so pure engine forecasts can run in the browser. */
@@ -26,5 +26,5 @@ export function previewDraft(snap: Snapshot, prices: StockMap): GameDraft {
 
 export function previewPricing(snap: Snapshot, prices: StockMap): { arrivals: number; margin: number } {
   const d = previewDraft(snap, prices);
-  return { arrivals: forecastArrivalsPerShift(d), margin: avgMarginPct(d) };
+  return { arrivals: forecastArrivalsPerMinute(d), margin: avgMarginPct(d) };
 }

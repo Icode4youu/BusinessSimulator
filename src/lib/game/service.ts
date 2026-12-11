@@ -8,6 +8,7 @@ import {
   diffMetrics,
   doBuySupplies,
   doCheckout,
+  doCloseStore,
   doDismissStaff,
   doEndDay,
   doExpandAisles,
@@ -16,11 +17,9 @@ import {
   doSetPrices,
   doSetStrategy,
   doStartDay,
-  forecastArrivalsPerShift,
+  forecastArrivalsPerMinute,
   inventoryValue,
-  isClosing,
   metrics,
-  shiftEndsAt,
   supplierMultiplier,
   syncTicks,
   unitCost,
@@ -59,6 +58,7 @@ const ROLE_FOR_ACTION: Record<ActionRequest["type"], Role | null> = {
   checkout: "cashier",
   hire_staff: "cashier",
   dismiss_staff: "cashier",
+  close_store: null,
   end_day: null,
   start_day: null,
 };
@@ -203,7 +203,6 @@ function buildSnapshot(
   now: Date,
   feeds: Awaited<ReturnType<typeof loadFeeds>>,
 ): Snapshot {
-  const end = shiftEndsAt(d);
   return {
     id: row.id,
     joinCode: row.joinCode,
@@ -211,7 +210,7 @@ function buildSnapshot(
     scenario: d.scenario,
     day: d.day,
     status: d.status,
-    closing: isClosing(d, now),
+    closing: d.status === "open" && d.state.closing === true,
     cash: d.cash,
     initialCapital: d.initialCapital,
     totalRevenue: d.totalRevenue,
@@ -224,10 +223,9 @@ function buildSnapshot(
     supplierMult: supplierMultiplier(d),
     capacityPerProduct: capacityPerProduct(d),
     unitCosts: stockMap((id) => unitCost(d, id)),
-    forecastArrivals: forecastArrivalsPerShift(d),
+    forecastArrivalsPerMinute: forecastArrivalsPerMinute(d),
     inventoryValue: Math.round(inventoryValue(d)),
     shiftStartedAt: d.shiftStartedAt ? d.shiftStartedAt.toISOString() : null,
-    shiftEndsAt: end ? end.toISOString() : null,
     serverNow: now.toISOString(),
     state: d.state,
     receipts: feeds.receipts,
@@ -348,6 +346,9 @@ export async function applyAction(id: string, req: ActionRequest): Promise<Actio
       case "toggle_auto_restock":
         if (typeof req.autoRestock !== "boolean") throw new GameError("Choose whether automatic restocking should be on or off.");
         outcome = doSetAutoRestock(d, req.autoRestock, playerName);
+        break;
+      case "close_store":
+        outcome = doCloseStore(d, playerName);
         break;
       case "end_day":
         outcome = doEndDay(d, playerName);

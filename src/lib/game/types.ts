@@ -108,6 +108,7 @@ export interface SessionState {
   customers: Customer[];
   aisleNames?: string[];
   autoRestock?: boolean;
+  closing?: boolean;
   ticksProcessed: number;
   nextCustomerId: number;
   receiptCounter: number;
@@ -135,7 +136,6 @@ export interface ScenarioDef {
   startingStock: StockMap;
   startingSatisfaction: number;
   days: number;
-  shiftSeconds: number;
   demandMult: number;
   patienceMult: number;
   rent: number;
@@ -237,10 +237,9 @@ export interface Snapshot {
   supplierMult: number;
   capacityPerProduct: number;
   unitCosts: StockMap;
-  forecastArrivals: number;
+  forecastArrivalsPerMinute: number;
   inventoryValue: number;
   shiftStartedAt: string | null;
-  shiftEndsAt: string | null;
   serverNow: string;
   state: SessionState;
   receipts: ReceiptDTO[];
@@ -257,6 +256,7 @@ export type ActionType =
   | "dismiss_staff"
   | "expand_aisles"
   | "toggle_auto_restock"
+  | "close_store"
   | "end_day"
   | "start_day";
 

@@ -125,8 +125,8 @@ export default function NewGameForm({ scenarios }: { scenarios: ScenarioDef[] })
           </p>
           <p className="mt-2 text-xs text-slate-400">
             Win condition: finish Day {selected.days} with at least {peso(selected.goal.targetCash)} cash and{" "}
-            {selected.goal.minSatisfaction}% customer satisfaction. Each shift lasts {selected.shiftSeconds} seconds of
-            real time.
+            {selected.goal.minSatisfaction}% customer satisfaction. Days are player-paced — close the store whenever your
+            team is ready.
           </p>
         </div>
       </div>

@@ -33,7 +33,7 @@ export default function ReplaySessionButton({ storeName, scenarioKey }: { storeN
         className="btn btn-gold px-3 py-1.5 text-xs"
         onClick={replay}
         disabled={busy}
-        title="Start a fresh copy of this finished run with a new Day 1 timer"
+        title="Start a fresh copy of this finished run from Day 1"
       >
         {busy ? "Starting…" : "↻ Replay"}
       </button>

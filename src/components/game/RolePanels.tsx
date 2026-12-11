@@ -277,7 +277,7 @@ export function SellerPanel({ snap, busy, act, sendChat }: PanelProps) {
                 <p className="text-xs font-black text-white">{s.label}</p>
                 <p className="text-[10px] text-slate-400">×{s.mult.toFixed(2)} base</p>
                 <p className="mt-1 text-[10px] text-slate-300">
-                  ~{s.arrivals} shoppers · {s.margin}% margin
+                  ~{s.arrivals} shoppers/min · {s.margin}% margin
                 </p>
               </button>
             );
@@ -324,7 +324,7 @@ export function SellerPanel({ snap, busy, act, sendChat }: PanelProps) {
         </ul>
         <div className="mt-2 rounded-lg bg-black/25 px-3 py-2 text-[11px] text-slate-300">
           <p>
-            Expected shoppers/shift: <span className="font-bold text-white">{current.arrivals}</span>
+            Expected shoppers/minute: <span className="font-bold text-white">{current.arrivals}</span>
             {dirty && (
               <>
                 {" "}

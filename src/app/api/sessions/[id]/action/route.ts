@@ -13,6 +13,7 @@ const ACTION_TYPES = new Set<ActionRequest["type"]>([
   "dismiss_staff",
   "expand_aisles",
   "toggle_auto_restock",
+  "close_store",
   "end_day",
   "start_day",
 ]);

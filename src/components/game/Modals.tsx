@@ -169,7 +169,7 @@ export function ResultsModal({
         </div>
 
         <div className="mt-5 flex flex-wrap justify-center gap-3">
-          <button type="button" className="btn btn-gold px-5 py-2.5 text-sm" onClick={onReplay} disabled={busy} title="Start a fresh copy of this scenario with a new Day 1 timer">
+          <button type="button" className="btn btn-gold px-5 py-2.5 text-sm" onClick={onReplay} disabled={busy} title="Start a fresh copy of this scenario from Day 1">
             ↻ Replay this scenario
           </button>
           <Link href="/#start" className="btn btn-ghost px-5 py-2.5 text-sm">
@@ -179,7 +179,7 @@ export function ResultsModal({
             View leaderboard
           </Link>
         </div>
-        <p className="mt-2 text-[11px] text-slate-400">Replay creates a fresh copy with a new Day 1 timer. This completed run stays saved on the leaderboard.</p>
+        <p className="mt-2 text-[11px] text-slate-400">Replay creates a fresh copy from Day 1. This completed run stays saved on the leaderboard.</p>
       </div>
     </div>
   );

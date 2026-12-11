@@ -1,24 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { clockFromMs, peso, pct, stars } from "@/lib/game/format";
+import { peso, pct, stars } from "@/lib/game/format";
 import type { Snapshot } from "@/lib/game/types";
 
-export default function Hud({ snap, remainingMs }: { snap: Snapshot; remainingMs: number }) {
+export default function Hud({ snap }: { snap: Snapshot }) {
   const netProfit = snap.totalRevenue - snap.totalCogs - snap.totalOpex;
   const goal = snap.scenario.goal;
   const goalPct = Math.max(0, Math.min(100, (snap.cash / goal.targetCash) * 100));
-  const urgent = snap.status === "open" && !snap.closing && remainingMs < 15000;
-  const timerLabel =
+  const statusLabel =
     snap.status === "open"
       ? snap.closing
         ? "CLOSING"
-        : clockFromMs(remainingMs)
+        : "OPEN"
       : snap.status === "prep"
         ? "PREP TIME"
         : snap.status === "summary"
           ? "DAY OVER"
           : "FINISHED";
+  const statusClass = snap.status === "open" ? (snap.closing ? "text-rose-200" : "text-emerald-200") : "text-white";
 
   return (
     <header className="game-hud grid gap-2 sm:gap-3 md:grid-cols-2 lg:grid-cols-[minmax(240px,1fr)_minmax(320px,1.4fr)_minmax(260px,1fr)]">
@@ -47,9 +47,8 @@ export default function Hud({ snap, remainingMs }: { snap: Snapshot; remainingMs
       </div>
 
       <div className="panel flex min-w-0 flex-col items-center justify-center gap-1 px-3 py-2 text-center sm:px-4 md:col-span-2 lg:col-span-1">
-        <p className={`hud-timer-label text-xs font-black uppercase tracking-[0.2em] ${urgent ? "text-rose-300 blink" : "text-slate-300"}`}>
-          Time remaining:{" "}
-          <span className={`font-mono text-base ${urgent ? "text-rose-200" : "text-white"}`}>{timerLabel}</span>
+        <p className="hud-timer-label text-xs font-black uppercase tracking-[0.2em] text-slate-300">
+          Store status: <span className={`font-mono text-base ${statusClass}`}>{statusLabel}</span>
         </p>
         <p className="hud-market w-full max-w-xl rounded-lg bg-gold-400/15 px-3 py-1 text-[11px] leading-snug font-bold uppercase tracking-wider break-words text-gold-200 ring-1 ring-gold-400/40">
           Market event: {snap.state.event.emoji} {snap.state.event.title} — {snap.state.event.description}

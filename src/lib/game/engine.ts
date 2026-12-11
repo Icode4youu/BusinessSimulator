@@ -168,6 +168,7 @@ export function buildInitialDraft(scenario: ScenarioDef): GameDraft {
       customers: [],
       aisleNames: [],
       autoRestock: false,
+      closing: false,
       ticksProcessed: 0,
       nextCustomerId: 1,
       receiptCounter: 0,
@@ -278,22 +279,8 @@ export function arrivalRate(d: GameDraft): number {
   return BASE_ARRIVAL_RATE * d.scenario.demandMult * d.state.event.demandMult * satF * priceF * aisleF * stockF;
 }
 
-export function ticksPerShift(d: GameDraft): number {
-  return Math.ceil((d.scenario.shiftSeconds * 1000) / TICK_MS);
-}
-
-export function forecastArrivalsPerShift(d: GameDraft): number {
-  return Math.round(arrivalRate(d) * ticksPerShift(d));
-}
-
-export function shiftEndsAt(d: GameDraft): Date | null {
-  if (!d.shiftStartedAt) return null;
-  return new Date(d.shiftStartedAt.getTime() + d.scenario.shiftSeconds * 1000);
-}
-
-export function isClosing(d: GameDraft, now: Date): boolean {
-  const end = shiftEndsAt(d);
-  return d.status === "open" && !!end && now.getTime() >= end.getTime();
+export function forecastArrivalsPerMinute(d: GameDraft): number {
+  return Math.round(arrivalRate(d) * (60000 / TICK_MS));
 }
 
 export function metrics(d: GameDraft): MetricDelta {
@@ -331,10 +318,9 @@ export function syncTicks(d: GameDraft, now: Date): void {
     d.state.ticksProcessed = totalDue - 10;
     due = 10;
   }
-  const tradingTicks = ticksPerShift(d);
   for (let i = 0; i < due; i++) {
     d.state.ticksProcessed++;
-    runTick(d, d.state.ticksProcessed <= tradingTicks);
+    runTick(d, !d.state.closing);
   }
 }
 
@@ -647,17 +633,17 @@ export function doSetAutoRestock(d: GameDraft, enabled: boolean, playerName: str
 }
 
 function applyPriceChange(d: GameDraft, next: StockMap, label: string, playerName: string): ActionOutcome {
-  const beforeArrivals = forecastArrivalsPerShift(d);
+  const beforeArrivals = forecastArrivalsPerMinute(d);
   const beforeMargin = avgMarginPct(d);
   d.state.prices = next;
-  const afterArrivals = forecastArrivalsPerShift(d);
+  const afterArrivals = forecastArrivalsPerMinute(d);
   const afterMargin = avgMarginPct(d);
   const summary = PRODUCTS.map((p) => `${p.name} ${peso(next[p.id])}`).join(", ");
   ledger(d, "price", "seller", `${playerName} set pricing to ${label}: ${summary}`, 0, 0);
   return {
     title: `Pricing set to ${label}`,
     detail: `Average margin ${beforeMargin}% → ${afterMargin}%. Customers react instantly to price changes.`,
-    forecast: `Expected shoppers per shift: ${beforeArrivals} → ${afterArrivals}.`,
+    forecast: `Expected foot traffic: ${beforeArrivals} → ${afterArrivals} shoppers/minute.`,
   };
 }
 
@@ -716,7 +702,7 @@ export function doExpandAisles(d: GameDraft, playerName: string, aisleName?: str
   assertNotFinished(d);
   if (d.aisles >= MAX_AISLES) throw new GameError("Your store is already at maximum size.");
   if (d.cash < AISLE_COST) throw new GameError(`Expanding costs ${peso(AISLE_COST)} but you only have ${peso(d.cash)}.`);
-  const before = forecastArrivalsPerShift(d);
+  const before = forecastArrivalsPerMinute(d);
   const aisleIndex = d.aisles - 1;
   const customName = (aisleName ?? "").replace(/\s+/g, " ").trim().slice(0, 18);
   const shelfName = customName || DEFAULT_AISLE_NAMES[aisleIndex] || `Aisle ${d.aisles + 1}`;
@@ -735,7 +721,7 @@ export function doExpandAisles(d: GameDraft, playerName: string, aisleName?: str
   return {
     title: `${shelfName} aisle opened — ${peso(AISLE_COST)}`,
     detail: `"${shelfName}" now labels the new shelf. Capacity still increases by ${CAPACITY_PER_AISLE} per product (now ${capacityPerProduct(d)}), and the bigger store draws more shoppers.`,
-    forecast: `Expected shoppers per shift: ${before} → ${forecastArrivalsPerShift(d)}.`,
+    forecast: `Expected foot traffic: ${before} → ${forecastArrivalsPerMinute(d)} shoppers/minute.`,
   };
 }
 
@@ -765,7 +751,9 @@ function buildTips(d: GameDraft, s: DaySummary): string[] {
     tips.push(`${s.spoilageUnits} perishable units spoiled overnight (${peso(s.spoilageCost)} lost). Buy produce, dairy and bakery in smaller batches.`);
   }
   const ratio = avgMarkupRatio(d);
-  if (ratio > 1.2 && s.arrivals < forecastArrivalsPerShift({ ...d, state: { ...d.state, prices: strategyPrices("standard") } }) * 0.85) {
+  const elapsedTicks = Math.max(1, d.state.ticksProcessed);
+  const actualArrivalsPerMinute = (s.arrivals / elapsedTicks) * (60000 / TICK_MS);
+  if (ratio > 1.2 && actualArrivalsPerMinute < forecastArrivalsPerMinute({ ...d, state: { ...d.state, prices: strategyPrices("standard") } }) * 0.85) {
     tips.push("Premium pricing trimmed foot traffic. Great margins only help if enough shoppers walk in.");
   }
   if (ratio < 0.9 && s.revenue > 0 && (s.revenue - s.cogs) / s.revenue < 0.28) {
@@ -787,8 +775,23 @@ function buildTips(d: GameDraft, s: DaySummary): string[] {
   return tips.slice(0, 4);
 }
 
+export function doCloseStore(d: GameDraft, playerName: string): ActionOutcome {
+  if (d.status !== "open") throw new GameError("The store is not open right now.");
+  if (d.state.closing) throw new GameError("The store is already closing.");
+  d.state.closing = true;
+  const remaining = d.state.customers.length;
+  ledger(d, "info", "system", `${playerName} closed the store doors`, 0, 0);
+  chat(d, `🔒 ${playerName} closed the doors. No new shoppers will enter; serve the remaining customers, then end the day.`);
+  return {
+    title: "Store doors closed",
+    detail: "No new customers will arrive. The day stays open until the team finishes checkout and chooses End day.",
+    forecast: remaining > 0 ? `${remaining} customer(s) are still inside.` : "The store is empty — you can end the day now.",
+  };
+}
+
 export function doEndDay(d: GameDraft, playerName: string): ActionOutcome {
   if (d.status !== "open") throw new GameError("The day has already ended.");
+  if (!d.state.closing) throw new GameError("Close the store doors first, then end the day.");
   const remaining = d.state.customers.length;
   if (remaining > 0) {
     const penalty = Math.min(10, 1.5 * remaining);
@@ -867,15 +870,16 @@ export function doStartDay(d: GameDraft, now: Date, playerName: string): ActionO
     if (d.state.autoRestock) runAutoRestock(d);
     d.status = "open";
     d.shiftStartedAt = now;
+    d.state.closing = false;
     d.state.ticksProcessed = 0;
     d.state.dayStartSatisfaction = Math.round(d.satisfaction);
     const ev = d.state.event;
     ledger(d, "info", "system", `${playerName} opened the store — Day 1, ${ev.title}`, 0, 0);
-    chat(d, `🔔 Doors are open! ${ev.emoji} Day 1 — ${ev.title}. Expected shoppers this shift: ~${forecastArrivalsPerShift(d)}.`);
+    chat(d, `🔔 Doors are open! ${ev.emoji} Day 1 — ${ev.title}. Expected foot traffic: ~${forecastArrivalsPerMinute(d)} shoppers/minute. Close the store whenever your team is ready.`);
     return {
       title: `Store opened — Day 1, ${ev.title}`,
-      detail: `${ev.description} The ${d.scenario.shiftSeconds}-second shift has started; customers arrive based on your prices, stock and reputation.`,
-      forecast: `Expected shoppers this shift: ~${forecastArrivalsPerShift(d)}.`,
+      detail: `${ev.description} Customers arrive based on your prices, stock and reputation. There is no automatic timer — close the doors when your team is ready.`,
+      forecast: `Expected foot traffic: ~${forecastArrivalsPerMinute(d)} shoppers/minute.`,
     };
   }
   if (d.status !== "summary") throw new GameError("The next day cannot start yet.");
@@ -890,6 +894,7 @@ export function doStartDay(d: GameDraft, now: Date, playerName: string): ActionO
   const event = resolveEvent(d.scenario, d.day);
   d.state.event = event;
   d.state.day = freshDayStats();
+  d.state.closing = false;
   d.state.ticksProcessed = 0;
   d.state.customers = [];
   d.state.dayStartSatisfaction = Math.round(d.satisfaction);
@@ -914,7 +919,7 @@ export function doStartDay(d: GameDraft, now: Date, playerName: string): ActionO
   return {
     title: `Day ${d.day} opened — ${event.title}`,
     detail: `${event.description}${costNote}`,
-    forecast: `Expected shoppers this shift: ~${forecastArrivalsPerShift(d)}.`,
+    forecast: `Expected foot traffic: ~${forecastArrivalsPerMinute(d)} shoppers/minute.`,
   };
 }
 
