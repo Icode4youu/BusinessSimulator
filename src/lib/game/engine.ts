@@ -15,6 +15,7 @@ import {
   PRODUCT_BY_ID,
   RANDOM_EVENT_KEYS,
   STAFF_SERVE_CHANCE,
+  STAFF_URGENT_QUEUE,
   STAFF_WAGE,
   STRATEGY_LABEL,
   STRATEGY_MULT,
@@ -353,7 +354,8 @@ function runTick(d: GameDraft, trading: boolean) {
   }
 
   for (let i = 0; i < d.staff; i++) {
-    if (rand() < STAFF_SERVE_CHANCE) {
+    const queueLength = s.customers.filter((c) => c.state === "queued").length;
+    if (queueLength >= STAFF_URGENT_QUEUE || rand() < STAFF_SERVE_CHANCE) {
       const front = s.customers.find((c) => c.state === "queued");
       if (front) checkoutCustomer(d, front, `Staff #${i + 1}`);
     }
@@ -682,8 +684,8 @@ export function doHireStaff(d: GameDraft, playerName: string): ActionOutcome {
   chat(d, `👩‍💼 Staff #${d.staff} joined the checkout counter. Wages: ${peso(STAFF_WAGE * d.staff)}/day.`);
   return {
     title: `Staff hired — ${peso(STAFF_WAGE)}/day`,
-    detail: `Staff #${d.staff} now auto-serves customers at the counter. Wages are an operating expense charged every day.`,
-    forecast: `Checkout capacity: you + ${d.staff} staff. Fewer walkouts expected during rushes.`,
+    detail: `Staff #${d.staff} now auto-serves customers at the counter. When 3+ customers are queued, staff serve every tick until the rush is under control.`,
+    forecast: `Checkout capacity: you + ${d.staff} staff. Long lines should clear faster with fewer walkouts.`,
   };
 }
 

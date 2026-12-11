@@ -13,6 +13,7 @@ export const AUTO_RESTOCK_TARGET = 5;
 export const MAX_CUSTOMERS = 10;
 export const BASE_ARRIVAL_RATE = 0.8; // customers per tick at neutral conditions
 export const STAFF_SERVE_CHANCE = 0.5;
+export const STAFF_URGENT_QUEUE = 3;
 
 export const STRATEGY_MULT: Record<Exclude<PricingStrategy, "custom">, number> = {
   budget: 0.82,

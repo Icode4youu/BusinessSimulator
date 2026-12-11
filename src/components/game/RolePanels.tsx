@@ -457,7 +457,7 @@ export function CashierPanel({ snap, busy, act }: PanelProps) {
           <p className="panel-title">Counter staff ({snap.staff}/{MAX_STAFF})</p>
           <span className="text-[10px] text-slate-400">{peso(STAFF_WAGE * snap.staff)}/day</span>
         </div>
-        <p className="mt-1 text-[11px] text-slate-300">Each staff member auto-serves customers at the counter — fewer walkouts in a rush.</p>
+        <p className="mt-1 text-[11px] text-slate-300">Staff auto-serves at the counter. When 3+ customers are queued, they serve every tick to clear the rush.</p>
         <div className="mt-2 flex gap-2">
           <button type="button" className="btn btn-green flex-1 py-1.5 text-xs" onClick={() => act("hire_staff")} disabled={busy || snap.staff >= MAX_STAFF || snap.cash < STAFF_WAGE || snap.status === "finished"}>
             👩‍💼 Hire staff ({peso(STAFF_WAGE)})
