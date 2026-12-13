@@ -7,6 +7,7 @@ import Hud from "@/components/game/Hud";
 import { DaySummaryModal, ResultsModal } from "@/components/game/Modals";
 import { BuyerPanel, CashierPanel, FinancialReport, SellerPanel } from "@/components/game/RolePanels";
 import StoreScene, { type Popup } from "@/components/game/StoreScene";
+import { gameAudio } from "@/lib/audio/game-audio";
 import { AISLE_COST, ROLE_META, STAFF_WAGE, STRATEGY_LABEL, TICK_MS } from "@/lib/game/catalog";
 import { peso, pct, stars } from "@/lib/game/format";
 import type { ActionRequest, ActionType, ChatDTO, Effect, LedgerDTO, Role, Snapshot } from "@/lib/game/types";
@@ -84,7 +85,7 @@ function DeltaChips({ effect }: { effect: Effect }) {
   return (
     <div className="flex flex-wrap gap-1">
       {chips.map((c) => (
-        <span key={c.label} className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${c.tone === "pos" ? "bg-emerald-500/20 text-emerald-200" : "bg-rose-500/20 text-rose-200"}`}>
+        <span key={c.label} data-delta={c.label.toLowerCase()} className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${c.tone === "pos" ? "bg-emerald-500/20 text-emerald-200" : "bg-rose-500/20 text-rose-200"}`}>
           {c.label} {c.value}
         </span>
       ))}
@@ -120,6 +121,8 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
   const [snap, setSnap] = useState<Snapshot>(initial);
   const [storedRole, setStoredRole] = useLocalStorage("vsm-role", "buyer");
   const [storedName, setStoredName] = useLocalStorage("vsm-name", "");
+  const [storedAudio, setStoredAudio] = useLocalStorage("vsm-audio", "on");
+  const audioEnabled = storedAudio !== "off";
   const role: Role = storedRole === "seller" || storedRole === "cashier" ? storedRole : "buyer";
   const name = storedName || "Player";
   const [busy, setBusy] = useState(false);
@@ -132,6 +135,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
 
   const offsetRef = useRef(0);
   const lastLedgerId = useRef(initial.ledger.reduce((m, l) => Math.max(m, l.id), 0));
+  const lastCustomerCursor = useRef(initial.state.nextCustomerId);
   const lastServerNow = useRef(new Date(initial.serverNow).getTime());
   const roleRef = useRef<Role>(role);
   const nameRef = useRef(name);
@@ -145,6 +149,23 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
   useEffect(() => {
     offsetRef.current = new Date(initial.serverNow).getTime() - Date.now();
   }, [initial.serverNow]);
+
+  useEffect(() => {
+    const unlock = () => void gameAudio.unlock();
+    window.addEventListener("pointerdown", unlock, { passive: true });
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
+
+  useEffect(() => {
+    gameAudio.setEnabled(audioEnabled);
+    gameAudio.setMusicActive(audioEnabled && snap.status === "open");
+  }, [audioEnabled, snap.status]);
+
+  useEffect(() => () => gameAudio.release(), []);
 
   const setRole = useCallback(
     (r: Role) => {
@@ -170,14 +191,28 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
     nameRef.current = clean || "Player";
   };
 
+  const toggleAudio = useCallback(() => {
+    const next = !audioEnabled;
+    setStoredAudio(next ? "on" : "off");
+    gameAudio.setEnabled(next);
+    if (next) void gameAudio.unlock();
+  }, [audioEnabled, setStoredAudio]);
+
   const ingest = useCallback((s: Snapshot) => {
     const serverNow = new Date(s.serverNow).getTime();
     if (serverNow < lastServerNow.current) return;
     lastServerNow.current = serverNow;
     offsetRef.current = serverNow - Date.now();
+    const arrivals = Math.max(0, s.state.nextCustomerId - lastCustomerCursor.current);
+    if (arrivals > 0) {
+      lastCustomerCursor.current = s.state.nextCustomerId;
+      gameAudio.playEntry(arrivals);
+    }
     const fresh = s.ledger.filter((l) => l.id > lastLedgerId.current).sort((a, b) => a.id - b.id);
     if (fresh.length) {
       lastLedgerId.current = fresh[fresh.length - 1].id;
+      const sales = fresh.filter((l) => l.kind === "sale").length;
+      if (sales > 0) gameAudio.playCheckout(sales);
       const created = fresh.map(popupFor).filter((p): p is Popup => p !== null).slice(-4);
       if (created.length) {
         setPopups((prev) => [...prev, ...created].slice(-8));
@@ -318,14 +353,42 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
   }
 
   const panelProps = { snap, busy, act, sendChat };
+  const audioControl = (
+    <button
+      type="button"
+      onClick={toggleAudio}
+      className="hud-audio-button grid h-[31px] w-[31px] shrink-0 place-items-center rounded-lg bg-white/10 text-sm text-slate-200 ring-1 ring-white/10 transition hover:bg-white/20"
+      aria-label={audioEnabled ? "Mute store audio" : "Turn store audio on"}
+      aria-pressed={audioEnabled}
+      title={audioEnabled ? "Mute store audio" : "Turn store audio on"}
+    >
+      {audioEnabled ? "🔊" : "🔇"}
+    </button>
+  );
 
   return (
     <div className="game-shell mx-auto max-w-[1600px] space-y-3 p-2 sm:p-3">
-      <Hud snap={snap} />
+      <Hud snap={snap} audioControl={audioControl} />
 
       <div className="game-layout grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <section className="min-w-0 space-y-3">
           <div className="panel relative overflow-hidden bg-gradient-to-b from-navy-800 to-navy-950 p-1">
+            {/* Toasts */}
+            {toasts.length > 0 && (
+              <div className="game-toast-stack pointer-events-none absolute top-2 right-2 z-20 flex w-[min(300px,calc(100%-1rem))] flex-col gap-2 sm:top-3 sm:right-3">
+                {toasts.map((e) => (
+                  <div key={e.id} className="toast game-toast rounded-xl border border-gold-400/40 bg-navy-950/90 p-3 shadow-xl backdrop-blur">
+                    <p className="toast-title text-xs font-black text-white">{e.title}</p>
+                    <p className="toast-detail mt-0.5 text-[11px] text-slate-300">{e.detail}</p>
+                    {e.forecast && <p className="toast-forecast mt-0.5 text-[11px] text-gold-200">↳ {e.forecast}</p>}
+                    <div className="toast-deltas mt-1.5">
+                      <DeltaChips effect={e} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
             <StoreScene snap={snap} popups={popups} onCounterClick={() => void act("checkout")} />
 
             <div className="mobile-action-rail" aria-label="Quick game actions">
@@ -373,7 +436,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
             </div>
 
             {/* Store stats */}
-            <div className="absolute bottom-3 left-3 hidden rounded-xl border border-white/10 bg-navy-950/85 px-3 py-2 text-[11px] text-slate-200 shadow-lg backdrop-blur sm:block">
+            <div className="store-stats-overlay absolute bottom-3 left-3 hidden rounded-xl border border-white/10 bg-navy-950/85 px-3 py-2 text-[11px] text-slate-200 shadow-lg backdrop-blur sm:block">
               <p>
                 Store rating: <span className="font-bold text-gold-300">{stars(snap.satisfaction)}</span> <span className="text-slate-400">({pct(snap.satisfaction)})</span>
               </p>
@@ -477,19 +540,6 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
               </div>
             )}
 
-            {/* Toasts */}
-            <div className="absolute top-2 right-2 flex w-[min(300px,calc(100%-1rem))] flex-col gap-2 sm:top-3 sm:right-3">
-              {toasts.map((e) => (
-                <div key={e.id} className="toast rounded-xl border border-gold-400/40 bg-navy-950/90 p-3 shadow-xl backdrop-blur">
-                  <p className="text-xs font-black text-white">{e.title}</p>
-                  <p className="mt-0.5 text-[11px] text-slate-300">{e.detail}</p>
-                  {e.forecast && <p className="mt-0.5 text-[11px] text-gold-200">↳ {e.forecast}</p>}
-                  <div className="mt-1.5">
-                    <DeltaChips effect={e} />
-                  </div>
-                </div>
-              ))}
-            </div>
           </div>
 
           {/* Action bar */}

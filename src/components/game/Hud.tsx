@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { peso, pct, stars } from "@/lib/game/format";
 import type { Snapshot } from "@/lib/game/types";
 
-export default function Hud({ snap }: { snap: Snapshot }) {
+export default function Hud({ snap, audioControl }: { snap: Snapshot; audioControl?: ReactNode }) {
   const netProfit = snap.totalRevenue - snap.totalCogs - snap.totalOpex;
   const goal = snap.scenario.goal;
   const goalPct = Math.max(0, Math.min(100, (snap.cash / goal.targetCash) * 100));
@@ -22,28 +23,36 @@ export default function Hud({ snap }: { snap: Snapshot }) {
 
   return (
     <header className="game-hud grid gap-2 sm:gap-3 md:grid-cols-2 lg:grid-cols-[minmax(240px,1fr)_minmax(320px,1.4fr)_minmax(260px,1fr)]">
-      <div className="panel flex min-w-0 items-center gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
-        <Link href="/" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-gold-300 to-orange-500 text-2xl shadow" title="Back to lobby">
+      <div className="hud-store-panel panel flex min-w-0 items-center gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
+        <Link href="/" className="hud-home-link grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-gold-300 to-orange-500 text-2xl shadow" title="Back to lobby">
           🏪
         </Link>
         <div className="min-w-0">
-          <p className="text-sm font-black uppercase leading-tight tracking-wide text-white">
-            MinSiBiz
-            <span className="ml-1 text-gold-300">· {snap.storeName}</span>
+          <p className="hud-store-line truncate text-sm font-black uppercase leading-tight tracking-wide text-white" title={`MinSiBiz · ${snap.storeName}`}>
+            <span className="hud-brand">MinSiBiz</span>
+            <span className="hud-name-separator ml-1 text-gold-300">·</span>
+            <span className="hud-store-name ml-1 text-gold-300">{snap.storeName}</span>
           </p>
-          <p className="truncate text-[11px] text-slate-300">
-            {snap.scenario.emoji} {snap.scenario.title} · Co-op code{" "}
-            <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] tracking-widest text-gold-200">{snap.joinCode}</span>
+          <p className="truncate text-[11px] text-slate-300" title={`${snap.scenario.title} · Co-op code ${snap.joinCode}`}>
+            <span className="hud-scenario">
+              {snap.scenario.emoji} {snap.scenario.title} ·{" "}
+            </span>
+            <span className="hud-code-label">Co-op code</span>
+            <span className="hud-code-label-compact">Code</span>{" "}
+            <span className="hud-join-code rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10px] tracking-widest text-gold-200">{snap.joinCode}</span>
           </p>
         </div>
-        <Link
-          href="/"
-          className="ml-auto shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-200 ring-1 ring-white/10 transition hover:bg-white/20"
-          aria-label="Quit to lobby"
-          title="Quit to lobby — your session is saved"
-        >
-          Quit
-        </Link>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          {audioControl}
+          <Link
+            href="/"
+            className="hud-quit-link shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-200 ring-1 ring-white/10 transition hover:bg-white/20"
+            aria-label="Quit to lobby"
+            title="Quit to lobby — your session is saved"
+          >
+            Quit
+          </Link>
+        </div>
       </div>
 
       <div className="panel flex min-w-0 flex-col items-center justify-center gap-1 px-3 py-2 text-center sm:px-4 md:col-span-2 lg:col-span-1">
