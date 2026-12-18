@@ -1,14 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import ChatBox from "@/components/game/ChatBox";
 import Hud from "@/components/game/Hud";
 import { DaySummaryModal, GameSettingsModal, ResultsModal } from "@/components/game/Modals";
 import { BuyerPanel, CashierPanel, FinancialReport, SellerPanel } from "@/components/game/RolePanels";
 import StoreScene, { type Popup } from "@/components/game/StoreScene";
 import { gameAudio } from "@/lib/audio/game-audio";
-import { AISLE_COST, ROLE_META, STAFF_WAGE, STRATEGY_LABEL, TICK_MS } from "@/lib/game/catalog";
+import { AISLE_COST, PRODUCTS, ROLE_META, STAFF_WAGE, STRATEGY_LABEL, TICK_MS } from "@/lib/game/catalog";
 import { peso, pct, stars } from "@/lib/game/format";
 import type { ActionRequest, ActionType, ChatDTO, Effect, LedgerDTO, Role, Snapshot } from "@/lib/game/types";
 
@@ -100,6 +100,8 @@ function RailButton({
   onClick,
   disabled,
   pulse = false,
+  badge,
+  title,
 }: {
   icon: string;
   label: string;
@@ -107,12 +109,35 @@ function RailButton({
   onClick: () => void;
   disabled?: boolean;
   pulse?: boolean;
+  badge?: string | number;
+  title?: string;
 }) {
+  const accessibleLabel = title ?? label;
   return (
-    <button type="button" className={`mobile-rail-button btn-${tone} ${pulse ? "pulse-ring" : ""}`} onClick={onClick} disabled={disabled} title={label} aria-label={label}>
+    <button type="button" className={`mobile-rail-button btn-${tone} ${pulse ? "pulse-ring" : ""}`} onClick={onClick} disabled={disabled} title={accessibleLabel} aria-label={accessibleLabel}>
+      {badge !== undefined && <span className="mobile-rail-badge">{badge}</span>}
       <span aria-hidden>{icon}</span>
       <span>{label}</span>
     </button>
+  );
+}
+
+function SidebarCollapsible({ id, icon, title, children }: { id: string; icon: string; title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="sidebar-collapsible">
+      <button type="button" className="sidebar-collapsible-toggle" aria-controls={id} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <span className="min-w-0 truncate">
+          <span aria-hidden>{icon}</span> {title}
+        </span>
+        <span className="sidebar-collapsible-chevron" aria-hidden>
+          {open ? "▾" : "▸"}
+        </span>
+      </button>
+      <div id={id} className={`sidebar-collapsible-content ${open ? "open" : ""}`}>
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -362,8 +387,18 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
   }, [act]);
 
   const queued = snap.state.customers.filter((c) => c.state === "queued").length;
+  const impatientQueued = snap.state.customers.filter((c) => c.state === "queued" && c.patience <= 30).length;
   const totalStock = Object.values(snap.state.stock).reduce((a, b) => a + b, 0);
-  const stockLevel = (totalStock / (snap.capacityPerProduct * 6)) * 100;
+  const stockLevel = (totalStock / (snap.capacityPerProduct * PRODUCTS.length)) * 100;
+  const lowStockCount = PRODUCTS.filter((p) => snap.state.stock[p.id] <= 5).length;
+  const emptyStockCount = PRODUCTS.filter((p) => snap.state.stock[p.id] === 0).length;
+  const stockAttention = stockLevel < 20 || lowStockCount > 0;
+  const stockSevere = stockLevel < 20 || emptyStockCount > 0;
+  const stockAlertLabel = stockAttention
+    ? lowStockCount > 0
+      ? `Stock needs attention — ${lowStockCount} product(s) at 5 units or fewer`
+      : "Stock level is critically low — restock soon"
+    : undefined;
   const lastReceipt = snap.receipts[0];
   const lastSummary = snap.state.history[snap.state.history.length - 1];
 
@@ -421,12 +456,22 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
               <RailButton
                 icon="🧾"
                 label={queued > 0 ? `Serve ${queued}` : "Serve"}
-                tone="gold"
-                pulse={queued >= 4}
+                tone={impatientQueued > 0 ? "red" : queued >= 4 ? "orange" : "gold"}
+                pulse={impatientQueued > 0 || queued >= 4}
+                badge={impatientQueued > 0 ? impatientQueued : undefined}
+                title={impatientQueued > 0 ? `${impatientQueued} customer(s) losing patience — serve now` : undefined}
                 onClick={() => void act("checkout")}
                 disabled={busy || snap.status !== "open" || queued === 0}
               />
-              <RailButton icon="🛒" label="Stock" tone="blue" onClick={() => setRole("buyer")} />
+              <RailButton
+                icon="🛒"
+                label="Stock"
+                tone={stockSevere ? "red" : stockAttention ? "orange" : "blue"}
+                pulse={stockSevere}
+                badge={stockAttention ? "!" : undefined}
+                title={stockAlertLabel}
+                onClick={() => setRole("buyer")}
+              />
               <RailButton icon="🏷️" label="Price" tone="orange" onClick={() => setRole("seller")} />
               <RailButton
                 icon="👩‍💼"
@@ -622,17 +667,17 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
                 );
               })}
             </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="role-sidebar-meta mt-2 flex flex-wrap items-center justify-between gap-2">
               <p className="min-w-0 flex-1 text-xs">
-                <span className="text-slate-400">Active role: </span>
+                <span className="role-active-label text-slate-400">Active role: </span>
                 <span className="font-black" style={{ color: ROLE_META[role].color }}>
                   {ROLE_META[role].label}
                 </span>
-                <span className="block text-[10px] text-slate-400">{ROLE_META[role].tagline}</span>
+                <span className="role-tagline block text-[10px] text-slate-400">{ROLE_META[role].tagline}</span>
               </p>
-              <label className="flex items-center gap-1 text-[10px] text-slate-400">
+              <label className="player-name-label flex items-center gap-1 text-[10px] text-slate-400">
                 You:
-                <input className="input w-24 min-w-20 py-1 text-[11px]" value={name} onChange={(e) => updateName(e.target.value)} aria-label="Your name" />
+                <input className="player-name-input input w-24 min-w-20 py-1 text-[11px]" value={name} onChange={(e) => updateName(e.target.value)} aria-label="Your name" />
               </label>
             </div>
           </div>
@@ -641,9 +686,12 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
           {role === "seller" && <SellerPanel {...panelProps} />}
           {role === "cashier" && <CashierPanel {...panelProps} />}
 
-          <FinancialReport snap={snap} />
-
-          <ChatBox messages={snap.chat} role={role} playerName={name} onSend={sendChat} />
+          <SidebarCollapsible id="reports-and-chat" icon="📊" title="Reports & team chat">
+            <div className="space-y-4">
+              <FinancialReport snap={snap} />
+              <ChatBox messages={snap.chat} role={role} playerName={name} onSend={sendChat} />
+            </div>
+          </SidebarCollapsible>
         </aside>
       </div>
 

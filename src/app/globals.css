@@ -405,6 +405,7 @@ body.game-scroll-lock {
 }
 
 .mobile-rail-button {
+  position: relative;
   display: flex;
   width: 46px;
   min-height: 46px;
@@ -440,6 +441,34 @@ body.game-scroll-lock {
   cursor: not-allowed;
   filter: grayscale(0.55);
   opacity: 0.45;
+}
+
+.mobile-rail-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 2;
+  display: grid;
+  min-width: 15px;
+  height: 15px;
+  place-items: center;
+  padding: 0 3px;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  border-radius: 999px;
+  background: #dc2626;
+  box-shadow: 0 3px 8px rgba(2, 6, 23, 0.45);
+  color: white;
+  font-size: 0.55rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.sidebar-collapsible-toggle {
+  display: none;
+}
+
+.sidebar-collapsible-content {
+  display: block;
 }
 
 @media (max-width: 1023px) and (orientation: landscape) {
@@ -519,6 +548,59 @@ body.game-scroll-lock {
     letter-spacing: normal;
   }
 
+  .role-sidebar-meta {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .role-tagline,
+  .role-active-label {
+    display: none;
+  }
+
+  .player-name-label {
+    gap: 0.25rem;
+    font-size: 0.55rem;
+  }
+
+  .player-name-input {
+    width: 5rem;
+    min-width: 4.5rem;
+    padding: 0.35rem 0.45rem;
+    font-size: 0.62rem;
+  }
+
+  .sidebar-collapsible-toggle {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border: 1px solid rgba(167, 139, 250, 0.25);
+    border-radius: 0.75rem;
+    background: rgba(2, 6, 23, 0.35);
+    color: white;
+    font-size: 0.62rem;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    padding: 0.55rem 0.65rem;
+    text-transform: uppercase;
+  }
+
+  .sidebar-collapsible-chevron {
+    flex-shrink: 0;
+    color: #fcd34d;
+  }
+
+  .sidebar-collapsible-content {
+    display: none;
+    margin-top: 0.55rem;
+  }
+
+  .sidebar-collapsible-content.open {
+    display: block;
+  }
+
   .game-hud {
     grid-template-columns: minmax(150px, 0.9fr) minmax(200px, 1.2fr) minmax(170px, 0.9fr);
     gap: 0.45rem;
@@ -586,9 +668,12 @@ body.game-scroll-lock {
   }
 
   .game-toast-stack {
-    position: static;
+    position: absolute;
+    top: 0.35rem;
+    right: 3.55rem;
+    left: 0.4rem;
     width: auto;
-    margin: 0.25rem 3.45rem 0.25rem 0.25rem;
+    margin: 0;
     gap: 0.3rem;
   }
 
