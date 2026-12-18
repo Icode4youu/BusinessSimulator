@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import ChatBox from "@/components/game/ChatBox";
 import Hud from "@/components/game/Hud";
-import { DaySummaryModal, ResultsModal } from "@/components/game/Modals";
+import { DaySummaryModal, GameSettingsModal, ResultsModal } from "@/components/game/Modals";
 import { BuyerPanel, CashierPanel, FinancialReport, SellerPanel } from "@/components/game/RolePanels";
 import StoreScene, { type Popup } from "@/components/game/StoreScene";
 import { gameAudio } from "@/lib/audio/game-audio";
@@ -122,7 +122,9 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
   const [storedRole, setStoredRole] = useLocalStorage("vsm-role", "buyer");
   const [storedName, setStoredName] = useLocalStorage("vsm-name", "");
   const [storedAudio, setStoredAudio] = useLocalStorage("vsm-audio", "on");
+  const [storedReducedMotion, setStoredReducedMotion] = useLocalStorage("vsm-reduced-motion", "off");
   const audioEnabled = storedAudio !== "off";
+  const reduceMotion = storedReducedMotion === "on";
   const role: Role = storedRole === "seller" || storedRole === "cashier" ? storedRole : "buyer";
   const name = storedName || "Player";
   const [busy, setBusy] = useState(false);
@@ -132,6 +134,7 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
   const [popups, setPopups] = useState<Popup[]>([]);
   const [feedOpen, setFeedOpen] = useState(true);
   const [reviewedDay, setReviewedDay] = useState<number | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const offsetRef = useRef(0);
   const lastLedgerId = useRef(initial.ledger.reduce((m, l) => Math.max(m, l.id), 0));
@@ -149,6 +152,23 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
   useEffect(() => {
     offsetRef.current = new Date(initial.serverNow).getTime() - Date.now();
   }, [initial.serverNow]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 1023px) and (orientation: landscape)");
+    const apply = () => {
+      document.documentElement.classList.toggle("game-scroll-lock", media.matches);
+      document.body.classList.toggle("game-scroll-lock", media.matches);
+    };
+    apply();
+    if (media.addEventListener) media.addEventListener("change", apply);
+    else media.addListener(apply);
+    return () => {
+      if (media.removeEventListener) media.removeEventListener("change", apply);
+      else media.removeListener(apply);
+      document.documentElement.classList.remove("game-scroll-lock");
+      document.body.classList.remove("game-scroll-lock");
+    };
+  }, []);
 
   useEffect(() => {
     const unlock = () => void gameAudio.unlock();
@@ -197,6 +217,12 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
     gameAudio.setEnabled(next);
     if (next) void gameAudio.unlock();
   }, [audioEnabled, setStoredAudio]);
+
+  const toggleReduceMotion = useCallback(() => {
+    setStoredReducedMotion(reduceMotion ? "off" : "on");
+  }, [reduceMotion, setStoredReducedMotion]);
+
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
   const ingest = useCallback((s: Snapshot) => {
     const serverNow = new Date(s.serverNow).getTime();
@@ -353,26 +379,26 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
   }
 
   const panelProps = { snap, busy, act, sendChat };
-  const audioControl = (
+  const settingsControl = (
     <button
       type="button"
-      onClick={toggleAudio}
-      className="hud-audio-button grid h-[31px] w-[31px] shrink-0 place-items-center rounded-lg bg-white/10 text-sm text-slate-200 ring-1 ring-white/10 transition hover:bg-white/20"
-      aria-label={audioEnabled ? "Mute store audio" : "Turn store audio on"}
-      aria-pressed={audioEnabled}
-      title={audioEnabled ? "Mute store audio" : "Turn store audio on"}
+      onClick={() => setSettingsOpen(true)}
+      className="hud-settings-button grid h-[31px] w-[31px] shrink-0 place-items-center rounded-lg bg-white/10 text-sm text-slate-200 ring-1 ring-white/10 transition hover:bg-white/20"
+      aria-label="Open game settings"
+      aria-expanded={settingsOpen}
+      title="Game settings"
     >
-      {audioEnabled ? "🔊" : "🔇"}
+      ⚙️
     </button>
   );
 
   return (
-    <div className="game-shell mx-auto max-w-[1600px] space-y-3 p-2 sm:p-3">
-      <Hud snap={snap} audioControl={audioControl} />
+    <div className={`game-shell mx-auto max-w-[1600px] space-y-3 p-2 sm:p-3 ${reduceMotion ? "reduce-motion" : ""}`}>
+      <Hud snap={snap} headerControl={settingsControl} />
 
       <div className="game-layout grid gap-3 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
         <section className="min-w-0 space-y-3">
-          <div className="panel relative overflow-hidden bg-gradient-to-b from-navy-800 to-navy-950 p-1">
+          <div className="game-scene-panel panel relative overflow-hidden bg-gradient-to-b from-navy-800 to-navy-950 p-1">
             {/* Toasts */}
             {toasts.length > 0 && (
               <div className="game-toast-stack pointer-events-none absolute top-2 right-2 z-20 flex w-[min(300px,calc(100%-1rem))] flex-col gap-2 sm:top-3 sm:right-3">
@@ -621,6 +647,16 @@ export default function GameClient({ initial }: { initial: Snapshot }) {
         </aside>
       </div>
 
+      {settingsOpen && (
+        <GameSettingsModal
+          joinCode={snap.joinCode}
+          audioEnabled={audioEnabled}
+          reduceMotion={reduceMotion}
+          onToggleAudio={toggleAudio}
+          onToggleReduceMotion={toggleReduceMotion}
+          onClose={closeSettings}
+        />
+      )}
       {snap.status === "summary" && lastSummary && reviewedDay !== snap.day && (
         <DaySummaryModal summary={lastSummary} snap={snap} busy={busy} onStartDay={() => void act("start_day")} onDismiss={() => setReviewedDay(snap.day)} />
       )}

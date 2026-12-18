@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { peso, pct, stars } from "@/lib/game/format";
 import type { Snapshot } from "@/lib/game/types";
 
-export default function Hud({ snap, audioControl }: { snap: Snapshot; audioControl?: ReactNode }) {
+export default function Hud({ snap, headerControl }: { snap: Snapshot; headerControl?: ReactNode }) {
   const netProfit = snap.totalRevenue - snap.totalCogs - snap.totalOpex;
   const goal = snap.scenario.goal;
   const goalPct = Math.max(0, Math.min(100, (snap.cash / goal.targetCash) * 100));
@@ -43,7 +43,7 @@ export default function Hud({ snap, audioControl }: { snap: Snapshot; audioContr
           </p>
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          {audioControl}
+          {headerControl}
           <Link
             href="/"
             className="hud-quit-link shrink-0 rounded-lg bg-white/10 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-200 ring-1 ring-white/10 transition hover:bg-white/20"

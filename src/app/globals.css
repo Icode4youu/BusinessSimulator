@@ -36,6 +36,13 @@ body {
   overflow-x: hidden;
 }
 
+html.game-scroll-lock,
+body.game-scroll-lock {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 .panel {
   min-width: 0;
   background: linear-gradient(180deg, rgba(52, 37, 109, 0.9), rgba(32, 23, 73, 0.95));
@@ -289,6 +296,19 @@ body {
   animation: fade-in 0.3s ease-out;
 }
 
+.reduce-motion .customer {
+  transition: none;
+}
+
+.reduce-motion .customer-body,
+.reduce-motion .popup,
+.reduce-motion .toast,
+.reduce-motion .fade-in,
+.reduce-motion .pulse-ring,
+.reduce-motion .blink {
+  animation: none !important;
+}
+
 .landing-hero {
   animation: scale-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -423,16 +443,67 @@ body {
 }
 
 @media (max-width: 1023px) and (orientation: landscape) {
+  .game-shell {
+    display: flex;
+    height: 100dvh;
+    max-height: 100dvh;
+    flex-direction: column;
+    gap: 0.45rem;
+    overflow: hidden;
+    padding: 0.45rem;
+  }
+
+  .game-shell > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0;
+  }
+
+  .game-hud {
+    flex: 0 0 auto;
+  }
+
   .game-layout {
+    flex: 1 1 auto;
+    min-height: 0;
     grid-template-columns: minmax(0, 1fr) clamp(235px, 31vw, 300px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 0.45rem;
+    overflow: hidden;
+  }
+
+  .game-layout > section {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .game-layout > section > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0;
+  }
+
+  .game-scene-panel {
+    display: flex;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  .game-scene-panel > svg {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    flex: 1 1 0%;
   }
 
   .game-sidebar {
-    position: sticky;
-    top: 0.5rem;
-    align-self: start;
-    max-height: calc(100dvh - 1rem);
+    position: static;
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    align-self: stretch;
     overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
 
   .game-action-bar {
@@ -485,7 +556,7 @@ body {
     white-space: nowrap;
   }
 
-  .hud-audio-button {
+  .hud-settings-button {
     width: 1.75rem;
     height: 1.75rem;
     font-size: 0.75rem;
@@ -565,6 +636,8 @@ body {
   }
 
   .prep-banner {
+    position: absolute;
+    top: 0.45rem;
     left: 0.5rem;
     width: calc(100% - 4rem);
     max-width: 520px;
@@ -598,6 +671,51 @@ body {
 
   .toast-deltas span:not([data-delta="cash"]):not([data-delta="profit"]) {
     display: none;
+  }
+
+  .game-settings-modal {
+    max-width: 34rem;
+    padding: 0.75rem;
+  }
+
+  .game-settings-modal h2 {
+    font-size: 1.05rem;
+  }
+
+  .settings-modal-subtitle,
+  .settings-quick-controls {
+    display: none;
+  }
+
+  .settings-toggle-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-top: 0.65rem;
+  }
+
+  .settings-toggle-grid > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0;
+  }
+
+  .settings-toggle-row {
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .settings-toggle-description {
+    font-size: 0.58rem;
+  }
+
+  .settings-code-panel {
+    margin-top: 0.6rem;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .settings-code-panel input {
+    padding-top: 0.3rem;
+    padding-bottom: 0.3rem;
+    font-size: 0.7rem;
   }
 
   .store-stats-overlay {

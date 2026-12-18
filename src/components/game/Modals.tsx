@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import { peso } from "@/lib/game/format";
 import type { DaySummary, GameResult, Snapshot } from "@/lib/game/types";
 
@@ -10,6 +11,125 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: "pos
     <div className="flex items-center justify-between py-1 text-sm">
       <span className="text-slate-300">{label}</span>
       <span className={`font-bold ${cls}`}>{value}</span>
+    </div>
+  );
+}
+
+function ToggleRow({ label, description, enabled, onToggle }: { label: string; description: string; enabled: boolean; onToggle: () => void }) {
+  return (
+    <div className="settings-toggle-row flex items-center justify-between gap-3 rounded-xl bg-black/25 p-3">
+      <div className="min-w-0">
+        <p className="text-sm font-black text-white">{label}</p>
+        <p className="settings-toggle-description mt-0.5 text-xs leading-snug text-slate-400">{description}</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={enabled}
+        aria-label={label}
+        onClick={onToggle}
+        className={`relative h-7 w-12 shrink-0 rounded-full transition ${enabled ? "bg-emerald-500" : "bg-slate-600"}`}
+      >
+        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${enabled ? "left-6" : "left-1"}`} />
+      </button>
+    </div>
+  );
+}
+
+export function GameSettingsModal({
+  joinCode,
+  audioEnabled,
+  reduceMotion,
+  onToggleAudio,
+  onToggleReduceMotion,
+  onClose,
+}: {
+  joinCode: string;
+  audioEnabled: boolean;
+  reduceMotion: boolean;
+  onToggleAudio: () => void;
+  onToggleReduceMotion: () => void;
+  onClose: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const codeRef = useRef<HTMLInputElement | null>(null);
+  const copyTimeout = useRef<number | null>(null);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useEffect(
+    () => () => {
+      if (copyTimeout.current !== null) window.clearTimeout(copyTimeout.current);
+    },
+    [],
+  );
+
+  const copyCode = async () => {
+    codeRef.current?.focus();
+    codeRef.current?.select();
+    let ok = false;
+    try {
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(joinCode);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
+      }
+    }
+    setCopied(ok);
+    if (copyTimeout.current !== null) window.clearTimeout(copyTimeout.current);
+    copyTimeout.current = window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-navy-950/80 p-3 backdrop-blur-sm sm:p-4" onClick={onClose}>
+      <div className="game-settings-modal panel fade-in max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto p-4 sm:p-5" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="panel-title">⚙️ Game settings</p>
+            <h2 className="mt-1 text-xl font-black text-white">Comfort & sharing</h2>
+            <p className="settings-modal-subtitle mt-0.5 text-xs text-slate-400">Saved on this device for your next visit.</p>
+          </div>
+          <button type="button" className="btn btn-ghost px-2.5 py-1.5 text-xs" onClick={onClose} aria-label="Close settings">
+            ✕
+          </button>
+        </div>
+
+        <div className="settings-toggle-grid mt-4 space-y-2.5">
+          <ToggleRow label="Sound & music" description="Customer entry bell, checkout cash register, and relaxing store ambience." enabled={audioEnabled} onToggle={onToggleAudio} />
+          <ToggleRow label="Reduce motion" description="Limit bouncing, pulsing, floating text, and other non-essential animations." enabled={reduceMotion} onToggle={onToggleReduceMotion} />
+        </div>
+
+        <div className="settings-code-panel mt-4 rounded-xl bg-black/25 p-3">
+          <p className="text-sm font-black text-white">Co-op invite code</p>
+          <p className="mt-0.5 text-xs text-slate-400">Share this code so teammates can join the same store.</p>
+          <div className="mt-2 flex gap-2">
+            <input ref={codeRef} readOnly value={joinCode} className="input flex-1 py-1.5 text-center font-mono text-sm font-black tracking-[0.25em] text-gold-200" aria-label="Co-op invite code" />
+            <button type="button" className="btn btn-blue px-3 py-1.5 text-xs" onClick={() => void copyCode()}>
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+        </div>
+
+        <div className="settings-quick-controls mt-4 rounded-xl border border-white/10 bg-white/[0.04] p-3 text-xs leading-relaxed text-slate-300">
+          <p className="font-black uppercase tracking-wider text-gold-300">Quick controls</p>
+          <p className="mt-1">Mobile: use the Serve rail button or tap the checkout counter.</p>
+          <p>Desktop: press Space to check out the next customer.</p>
+        </div>
+      </div>
     </div>
   );
 }
